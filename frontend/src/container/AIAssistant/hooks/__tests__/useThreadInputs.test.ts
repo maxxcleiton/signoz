@@ -402,6 +402,9 @@ it('keeps a restored clarification blocking sends until cancellation succeeds', 
 	act(() => useAIAssistantStore.getState().cancelStream('chat'));
 	try {
 		await received.held;
+		await act(async () => {
+			await useAIAssistantStore.getState().loadThread('chat');
+		});
 		expect(follow.result.current.disabledReason).not.toBeNull();
 	} finally {
 		cancel.release();

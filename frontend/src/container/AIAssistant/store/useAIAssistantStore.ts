@@ -1153,6 +1153,15 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 			// eslint-disable-next-line sonarjs/cognitive-complexity
 			loadThread: async (threadId, { background = false } = {}): Promise<void> => {
 				const stream = get().streams[threadId];
+				// The cancel request will refresh the thread. Reopening it now would restore the old question.
+				if (
+					!background &&
+					stream?.streamingStatus === 'stopping' &&
+					!stream.executionId
+				) {
+					get().setActiveConversation(threadId);
+					return;
+				}
 				const replayUnavailable =
 					stream?.streamingStatus === ErrorCodeDTO.replay_unavailable;
 				const recoveringId =
@@ -1181,12 +1190,11 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 				try {
 					const detail = await getThreadDetail(threadId);
 					const current = get().conversations[threadId];
-					const replayId =
-						detail.pendingApproval || detail.pendingClarification
-							? null
-							: detail.activeExecutionId;
-					// Thread list hydration and the route can both load the same live reply.
+					const decision = detail.pendingApproval ?? detail.pendingClarification;
+					const replayId = decision ? null : detail.activeExecutionId;
+					// A decision fetched before cancellation can arrive after it has settled.
 					if (
+						(decision && get().streams[threadId] !== stream) ||
 						(background && (!current?.threadId || current.archived)) ||
 						(recoveringId && get().streams[threadId]?.executionId !== recoveringId) ||
 						(!replayUnavailable &&
@@ -1217,7 +1225,7 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 							updatedAt: toMs(detail.updatedAt),
 							archived: detail.archived,
 						};
-						if (detail.pendingApproval || detail.pendingClarification) {
+						if (decision) {
 							s.streams[threadId] = {
 								isStreaming: false,
 								streamingContent: '',
