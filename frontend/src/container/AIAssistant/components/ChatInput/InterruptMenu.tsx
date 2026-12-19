@@ -1,6 +1,7 @@
 import { CircleStop, LassoSelect, ListEnd, Square } from '@signozhq/icons';
 import { Button } from '@signozhq/ui/button';
 import { Dropdown, type DropdownItemType } from '@signozhq/ui/dropdown';
+import { Typography } from '@signozhq/ui/typography';
 import type { ThreadInputMode } from 'api/ai-assistant/threadInputs.types';
 
 interface InterruptMenuProps {
@@ -48,7 +49,18 @@ export default function InterruptMenu({
 		{
 			type: 'item',
 			value: 'interrupt',
-			label: 'Interrupt',
+			label: (
+				<Typography
+					as="span"
+					variant="label"
+					size="base"
+					weight="regular"
+					color="danger"
+					textOverflow="wrap"
+				>
+					Interrupt
+				</Typography>
+			),
 			testId: 'ai-chat-input-interrupt',
 			prefix: <CircleStop size={16} />,
 			danger: true,
