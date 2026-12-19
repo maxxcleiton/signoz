@@ -120,13 +120,24 @@ function commitBufferedReply(
 		outcome === 'failed'
 			? stream.streamingEvents.filter((event) => event.kind === 'steering')
 			: stream.streamingEvents;
-	if (!content.trim() && !events.some((event) => event.kind === 'steering')) {
+	const receipts = new Set(
+		events.flatMap((event) => (event.kind === 'steering' ? [event.inputId] : [])),
+	);
+	const checkpoint = stream.replayCheckpoint;
+	const missingCorrection = checkpoint?.blocks?.some(
+		(block) => block.type === 'steering' && !receipts.has(block.inputId),
+	);
+	if (missingCorrection || (!content.trim() && receipts.size === 0)) {
+		if (checkpoint) {
+			conv.messages.push(checkpoint);
+		}
 		return;
 	}
 
 	const blocks = streamEventsToBlocks(events);
 	conv.messages.push({
 		id: stream.streamingMessageId ?? uuidv4(),
+		executionId: stream.executionId,
 		role: 'assistant',
 		content,
 		blocks: blocks.length > 0 ? blocks : undefined,
@@ -357,6 +368,13 @@ async function runStreamingLoop(
 	set((s) => {
 		const stream = s.streams[conversationId];
 		if (stream) {
+			// Both reload and Retry can rejoin a run. Replay replaces only that run's saved reply.
+			const messages = s.conversations[conversationId]?.messages;
+			const last = messages?.at(-1);
+			stream.replayCheckpoint =
+				last?.role === 'assistant' && last.executionId === executionId
+					? messages.pop()
+					: undefined;
 			stream.executionId = executionId;
 			delete stream.inputStatusEventId;
 		}
@@ -856,6 +874,7 @@ function toMessage(m: MessageSummary): Message {
 		m.role === 'user' ? stripPageContextPrefix(rawContent) : rawContent;
 	return {
 		id: m.messageId,
+		executionId: m.executionId ?? undefined,
 		role: m.role as MessageRole,
 		content,
 		contexts: m.contexts ?? undefined,
@@ -1102,25 +1121,24 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 				try {
 					const detail = await getThreadDetail(threadId);
 					const current = get().conversations[threadId];
-					if (background && (!current?.threadId || current.archived)) {
-						set((s) => setThreadLoading(s, threadId, false));
-						return;
-					}
 					const replayId =
 						detail.pendingApproval || detail.pendingClarification
 							? null
 							: detail.activeExecutionId;
+					// Thread list hydration and the route can both load the same live reply.
+					if (
+						(background && (!current?.threadId || current.archived)) ||
+						(replayId && get().streams[threadId]?.executionId === replayId)
+					) {
+						set((s) => setThreadLoading(s, threadId, false));
+						return;
+					}
 					set((s) => {
 						s.conversations[threadId] = {
 							id: threadId,
 							threadId: detail.threadId,
 							title: detail.title ?? undefined,
-							// SSE replays the active reply from the start, including its saved checkpoint.
 							messages: (detail.messages ?? [])
-								.filter(
-									(m) =>
-										!(replayId && m.role === 'assistant' && m.executionId === replayId),
-								)
 								.map(toMessage)
 								.filter(
 									(m) =>
@@ -1495,7 +1513,7 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					if (
 						s.streams[conversationId]?.pendingApproval?.approvalId === approvalId
 					) {
-						commitBufferedReply(s, conversationId, 'failed');
+						commitBufferedReply(s, conversationId, 'interrupted');
 						delete s.streams[conversationId];
 					}
 				});

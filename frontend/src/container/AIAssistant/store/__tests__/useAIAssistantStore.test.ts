@@ -131,21 +131,23 @@ describe('useAIAssistantStore — streaming error handling', () => {
 		);
 	});
 
-	it('replays the send on retry without re-pushing the user message', async () => {
+	it('rejoins a dropped reply on retry without repeating the question or correction', async () => {
 		chat.createThread.mockResolvedValue('thread-1');
 		chat.sendMessage.mockResolvedValue('exec-1');
 		chat.streamEvents.mockReturnValueOnce(
-			eventStream([
-				errorEvent('exec-1', ErrorCodeDTO.thread_busy, RetryActionDTO.manual),
-			]),
+			(async function* disconnect(): AsyncGenerator<SSEEvent> {
+				yield acceptedCorrection('exec-1');
+				throw new TypeError('Connection closed');
+			})(),
 		);
 
 		useAIAssistantStore.getState().startNewConversation();
 		await useAIAssistantStore.getState().sendMessage('hello');
 
-		// The retry succeeds this time.
+		// A busy thread reconnects the retry to the same execution and replays the receipt.
 		chat.streamEvents.mockReturnValueOnce(
 			eventStream([
+				acceptedCorrection('exec-1'),
 				{
 					type: 'message',
 					executionId: 'exec-1',
@@ -165,6 +167,7 @@ describe('useAIAssistantStore — streaming error handling', () => {
 		expect(conv.messages[1]).toMatchObject({
 			role: 'assistant',
 			content: 'Hi there',
+			blocks: [correction, { type: 'text', content: 'Hi there' }],
 		});
 		expect(conv.messages[1].isError).toBeUndefined();
 		// Thread already existed on retry; the user message was never re-sent as new.
@@ -546,6 +549,13 @@ describe('useAIAssistantStore — loading threads', () => {
 					yield acceptedCorrection('run');
 					if (end === 'rejection') {
 						yield {
+							type: 'tool_call',
+							executionId: 'run',
+							toolCallId: 'lookup',
+							toolName: 'get_dashboard',
+							toolInput: {},
+						};
+						yield {
 							type: 'approval',
 							executionId: 'run',
 							approvalId: 'request',
@@ -573,7 +583,12 @@ describe('useAIAssistantStore — loading threads', () => {
 
 			const { messages } = useAIAssistantStore.getState().conversations.chat;
 			expect(messages).toMatchObject([
-				{ blocks: [correction] },
+				{
+					blocks:
+						end === 'rejection'
+							? [correction, { type: 'tool_call', toolName: 'get_dashboard' }]
+							: [correction],
+				},
 				...(end === 'error' ? [{ isError: true }] : []),
 			]);
 		},
@@ -628,6 +643,44 @@ describe('useAIAssistantStore — loading threads', () => {
 		).toMatchObject([
 			{ id: 'stopped', blocks: [earlier] },
 			{ id: 'current', blocks: [correction, { type: 'text', content: 'Ready' }] },
+		]);
+	});
+
+	it('restores a trimmed reply once when two views load the same thread', async () => {
+		const snapshot = {
+			...detail('chat'),
+			activeExecutionId: 'run',
+			messages: [
+				{
+					messageId: 'current',
+					executionId: 'run',
+					role: MessageRoleDTO.assistant,
+					content: null,
+					blocks: [correction],
+				},
+			],
+		};
+		chat.getThreadDetail
+			.mockResolvedValueOnce(snapshot)
+			.mockResolvedValueOnce(snapshot);
+		chat.streamEvents.mockReturnValueOnce(
+			eventStream([
+				errorEvent('run', ErrorCodeDTO.replay_unavailable, RetryActionDTO.none),
+			]),
+		);
+
+		const { loadThread } = useAIAssistantStore.getState();
+		await Promise.all([loadThread('chat'), loadThread('chat')]);
+
+		expect(
+			useAIAssistantStore.getState().conversations.chat.messages,
+		).toMatchObject([
+			{ id: 'current', blocks: [correction] },
+			{
+				isError: true,
+				content:
+					'The live reply is unavailable. Reopen this conversation to see the latest saved reply.',
+			},
 		]);
 	});
 

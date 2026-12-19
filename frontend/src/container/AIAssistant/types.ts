@@ -86,6 +86,7 @@ export type MessageBlock =
  */
 export interface Message {
 	id: string;
+	executionId?: string;
 	role: MessageRole;
 	content: string;
 	attachments?: MessageAttachment[];
@@ -188,6 +189,8 @@ export interface ConversationStreamState {
 	isStreaming: boolean;
 	executionId?: string;
 	inputStatusEventId?: number;
+	/** Saved reply to restore when the stream cannot replay its earlier events. */
+	replayCheckpoint?: Message;
 	nextExecutionId?: string;
 	streamingContent: string;
 	streamingStatus: string;
