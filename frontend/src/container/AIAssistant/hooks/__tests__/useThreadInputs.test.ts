@@ -291,10 +291,17 @@ it('keeps the queue visible while a stopped run settles and removes the held rev
 	let removed: string | null = null;
 	const held: ThreadInput = { ...queued, status: 'held', revision: 2 };
 	server.use(
-		rest.get(inputs, async (_, res, ctx) => {
-			if (stopped) {
-				await closing.held;
-			}
+		rest.post(`${base}${AI_API_PATH}/cancel`, (_, res, ctx) =>
+			res(ctx.json({ executionId: 'run', state: 'canceled' })),
+		),
+		rest.get(thread, async (_, res, ctx) => {
+			await closing.held;
+			stopped = true;
+			return res(
+				ctx.json({ threadId: 'chat', activeExecutionId: null, messages: [] }),
+			);
+		}),
+		rest.get(inputs, (_, res, ctx) => {
 			const items = stopped ? [held] : [queued];
 			return res(
 				ctx.json({
@@ -311,11 +318,13 @@ it('keeps the queue visible while a stopped run settles and removes the held rev
 	);
 	const { result } = renderInputs();
 	await waitFor(() => expect(result.current.items).toStrictEqual([queued]));
-	stopped = true;
+	const follow = renderHook(useSendFollowUp);
 	act(() => {
-		useAIAssistantStore.setState({ streams: {} });
+		useAIAssistantStore.getState().cancelStream('chat');
 	});
 	expect(result.current.items).toStrictEqual([queued]);
+	expect(result.current.canSubmit).toBe(false);
+	expect(follow.result.current.disabledReason).not.toBeNull();
 	closing.release();
 	await waitFor(() => expect(result.current.items).toStrictEqual([held]));
 	await act(async () => {
@@ -482,7 +491,16 @@ it.each(['start', 'stream'])(
 				},
 			),
 			rest.post(`${base}${AI_API_PATH}/cancel`, (_, res, ctx) =>
-				res(ctx.json({})),
+				res(ctx.json({ executionId: 'first', state: 'canceled' })),
+			),
+			rest.get(thread, (_, res, ctx) =>
+				res(
+					ctx.json({
+						threadId: 'chat',
+						activeExecutionId: null,
+						messages: [{ messageId: 'question', role: 'user', content: 'first' }],
+					}),
+				),
 			),
 		);
 		jest
@@ -509,6 +527,9 @@ it.each(['start', 'stream'])(
 		const first = sendMessage('first');
 		await started.held;
 		cancelStream('chat');
+		await waitFor(() =>
+			expect(useAIAssistantStore.getState().streams.chat).toBeUndefined(),
+		);
 		const next = sendMessage('second');
 		await resumed.held;
 		canceled.release();

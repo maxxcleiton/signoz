@@ -70,11 +70,12 @@ export function useThreadInputs(
 	const executionId = useAIAssistantStore(
 		(s) => s.streams[conversationId]?.executionId,
 	);
-	const recovering = useAIAssistantStore(
-		(s) =>
-			s.streams[conversationId]?.streamingStatus ===
-			ErrorCodeDTO.replay_unavailable,
+	const streamStatus = useAIAssistantStore(
+		(s) => s.streams[conversationId]?.streamingStatus,
 	);
+	const stopping = streamStatus === 'stopping';
+	const recovering =
+		stopping || streamStatus === ErrorCodeDTO.replay_unavailable;
 	const paused = useAIAssistantStore((s) =>
 		Boolean(
 			s.streams[conversationId]?.pendingApproval ||
@@ -223,6 +224,7 @@ export function useThreadInputs(
 	const canSubmit = Boolean(
 		isSuccess &&
 		isStreaming &&
+		!stopping &&
 		executionId &&
 		data?.activeExecutionId === executionId,
 	);

@@ -102,6 +102,7 @@ function groupStreamingEvents(events: StreamingEventItem[]): RenderGroup[] {
 const STATUS_LABEL: Record<string, string> = {
 	queued: 'Queued…',
 	running: 'Thinking…',
+	stopping: 'Stopping…',
 	awaiting_approval: 'Waiting for your approval…',
 	awaiting_clarification: 'Waiting for your input…',
 	resumed: 'Resumed…',

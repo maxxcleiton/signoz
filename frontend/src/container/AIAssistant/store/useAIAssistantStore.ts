@@ -173,13 +173,18 @@ function disconnectAndCommit(
 	conversationId: string,
 	set: StoreSetter,
 	get: StoreGetter,
+	waitForCancel = false,
 ): void {
 	abortStream(conversationId);
 
 	if (get().streams[conversationId]) {
 		set((s) => {
 			commitBufferedReply(s, conversationId, 'interrupted');
-			delete s.streams[conversationId];
+			if (waitForCancel && s.streams[conversationId].executionId) {
+				resetStreamingState(s, conversationId, 'stopping');
+			} else {
+				delete s.streams[conversationId];
+			}
 		});
 	}
 }
@@ -233,17 +238,20 @@ function appendTextToStream(
 function resetStreamingState(
 	s: AIAssistantStore,
 	conversationId: string,
+	waiting?: 'stopping' | typeof ErrorCodeDTO.replay_unavailable,
 ): void {
+	const previous = waiting ? s.streams[conversationId] : undefined;
 	s.streams[conversationId] = {
 		isStreaming: true,
+		executionId: previous?.executionId,
 		streamingContent: '',
-		streamingStatus: '',
+		streamingStatus: waiting ?? '',
 		streamingEvents: [],
 		streamingMessageId: null,
 		streamingActions: null,
 		pendingApproval: null,
 		pendingClarification: null,
-		startedAt: Date.now(),
+		startedAt: previous?.startedAt ?? Date.now(),
 	};
 }
 
@@ -685,11 +693,11 @@ function finalizeStreamingError(
 			conv.updatedAt = Date.now();
 		}
 		// Redis replay can expire while the execution is still accepting inputs.
-		const executionId = s.streams[conversationId]?.executionId;
-		if (code === ErrorCodeDTO.replay_unavailable && executionId) {
-			resetStreamingState(s, conversationId);
-			s.streams[conversationId].executionId = executionId;
-			s.streams[conversationId].streamingStatus = code;
+		if (
+			code === ErrorCodeDTO.replay_unavailable &&
+			s.streams[conversationId]?.executionId
+		) {
+			resetStreamingState(s, conversationId, code);
 		} else {
 			delete s.streams[conversationId];
 		}
@@ -1026,6 +1034,8 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 			},
 
 			fetchThreads: async (): Promise<void> => {
+				// A chat created during pagination may be newer than the first page.
+				const knownIds = Object.keys(get().conversations);
 				set((s) => {
 					s.isLoadingThreads = true;
 				});
@@ -1043,8 +1053,9 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 							allThreads.map((thread) => thread.threadId),
 						);
 
-						for (const [id, conv] of Object.entries(s.conversations)) {
-							if (conv.threadId && !serverThreadIds.has(conv.threadId)) {
+						for (const id of knownIds) {
+							const threadId = s.conversations[id]?.threadId;
+							if (threadId && !serverThreadIds.has(threadId)) {
 								delete s.conversations[id];
 							}
 						}
@@ -1127,10 +1138,13 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 			// eslint-disable-next-line sonarjs/cognitive-complexity
 			loadThread: async (threadId, { background = false } = {}): Promise<void> => {
 				const stream = get().streams[threadId];
+				const replayUnavailable =
+					stream?.streamingStatus === ErrorCodeDTO.replay_unavailable;
 				const recoveringId =
-					stream?.streamingStatus === ErrorCodeDTO.replay_unavailable
-						? stream.executionId
+					replayUnavailable || stream?.streamingStatus === 'stopping'
+						? stream?.executionId
 						: undefined;
+				const trackLoading = !background || !recoveringId;
 				if (
 					background &&
 					(!get().conversations[threadId]?.threadId ||
@@ -1141,7 +1155,7 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 				) {
 					return;
 				}
-				if (!background || !recoveringId) {
+				if (trackLoading) {
 					set((s) => {
 						setThreadLoading(s, threadId, true);
 						if (!background) {
@@ -1160,11 +1174,13 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					if (
 						(background && (!current?.threadId || current.archived)) ||
 						(recoveringId && get().streams[threadId]?.executionId !== recoveringId) ||
-						(!recoveringId &&
+						(!replayUnavailable &&
 							replayId &&
 							get().streams[threadId]?.executionId === replayId)
 					) {
-						set((s) => setThreadLoading(s, threadId, false));
+						if (trackLoading) {
+							set((s) => setThreadLoading(s, threadId, false));
+						}
 						return;
 					}
 					set((s) => {
@@ -1202,7 +1218,9 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 								startedAt: null,
 							};
 						}
-						setThreadLoading(s, threadId, false);
+						if (trackLoading) {
+							setThreadLoading(s, threadId, false);
+						}
 					});
 
 					// Reconnect to SSE if backend execution is still running
@@ -1249,9 +1267,9 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 						}
 					}
 				} catch (err) {
-					set((s) => {
-						setThreadLoading(s, threadId, false);
-					});
+					if (trackLoading) {
+						set((s) => setThreadLoading(s, threadId, false));
+					}
 					if (err instanceof DOMException && err.name === 'AbortError') {
 						return;
 					}
@@ -1561,16 +1579,37 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 			},
 
 			cancelStream: (conversationId: string): void => {
-				// 1. Abort the client-side SSE reader
-				disconnectAndCommit(conversationId, set, get);
-
-				// 2. Cancel the backend execution (fire-and-forget)
-				const conv = get().conversations[conversationId];
-				if (conv?.threadId) {
-					cancelExecution(conv.threadId).catch((err) => {
-						console.error('[AIAssistant] cancelExecution failed:', err);
-					});
+				const threadId = get().conversations[conversationId]?.threadId;
+				const stream = get().streams[conversationId];
+				if (stream?.streamingStatus === 'stopping') {
+					return;
 				}
+				// Cancel acknowledges the request before the execution is idle. A plain send can still 409.
+				disconnectAndCommit(conversationId, set, get, Boolean(threadId));
+				if (!threadId) {
+					return;
+				}
+				void cancelExecution(threadId)
+					.catch((err) => {
+						console.error('[AIAssistant] cancelExecution failed:', err);
+						set((s) => {
+							const current = s.streams[conversationId];
+							if (
+								current?.streamingStatus === 'stopping' &&
+								current.executionId === stream?.executionId
+							) {
+								current.streamingStatus = ErrorCodeDTO.replay_unavailable;
+							}
+						});
+					})
+					.finally(() => {
+						if (
+							stream?.executionId &&
+							get().streams[conversationId]?.executionId === stream.executionId
+						) {
+							void get().loadThread(threadId, { background: true });
+						}
+					});
 			},
 
 			regenerateAssistantMessage: async (

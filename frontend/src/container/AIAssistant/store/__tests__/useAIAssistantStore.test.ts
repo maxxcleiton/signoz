@@ -12,6 +12,7 @@ import type {
 	ThreadDetailResponse,
 	ThreadSummary,
 } from 'api/ai-assistant/chat';
+import { holdResponse } from 'tests/holdResponse';
 
 import {
 	openNewAIAssistantChat,
@@ -441,7 +442,13 @@ describe('useAIAssistantStore — unread replies', () => {
 		});
 	});
 
-	it('marks a finished reply unread under its thread id and saves it', async () => {
+	it('keeps a new reply and its unread mark when an older history request finishes', async () => {
+		const history = holdResponse();
+		chat.listThreads.mockImplementation(async () => {
+			await history.held;
+			return { threads: [], hasMore: false };
+		});
+		const loading = useAIAssistantStore.getState().fetchThreads();
 		chat.createThread.mockResolvedValue('thread-reply');
 		chat.sendMessage.mockResolvedValue('exec');
 		chat.streamEvents.mockReturnValueOnce(
@@ -458,7 +465,12 @@ describe('useAIAssistantStore — unread replies', () => {
 
 		useAIAssistantStore.getState().startNewConversation();
 		await useAIAssistantStore.getState().sendMessage('hi');
+		history.release();
+		await loading;
 
+		expect(
+			useAIAssistantStore.getState().conversations['thread-reply']?.messages,
+		).toMatchObject([{ content: 'hi' }, { content: 'Done' }]);
 		expect(useAIAssistantStore.getState().unreadReplyIds).toStrictEqual([
 			'thread-reply',
 		]);
@@ -544,7 +556,6 @@ describe('useAIAssistantStore — loading threads', () => {
 				...detail('chat'),
 				activeExecutionId: 'run',
 			});
-			chat.cancelExecution.mockResolvedValueOnce(undefined);
 			chat.streamEvents.mockReturnValueOnce(
 				(async function* events(): AsyncGenerator<SSEEvent> {
 					yield acceptedCorrection('run');
@@ -565,6 +576,15 @@ describe('useAIAssistantStore — loading threads', () => {
 							summary: 'Change alert threshold',
 						};
 					} else if (end === 'cancel') {
+						// Cancel can be acknowledged before the worker has committed its final reply.
+						chat.cancelExecution.mockResolvedValueOnce({
+							executionId: 'run',
+							state: 'canceled',
+						});
+						chat.getThreadDetail.mockResolvedValueOnce({
+							...detail('chat'),
+							activeExecutionId: 'run',
+						});
 						useAIAssistantStore.getState().cancelStream('chat');
 					} else if (end === 'error') {
 						yield errorEvent(
