@@ -360,57 +360,98 @@ it('keeps the queue visible while a stopped run settles and removes the held rev
 	await waitFor(() => expect(result.current.items).toStrictEqual([]));
 });
 
-it('keeps a restored clarification blocking sends until cancellation succeeds', async () => {
-	openChat(false);
-	const cancel = holdResponse();
-	const received = holdResponse();
-	const question = {
-		executionId: 'run',
-		clarificationId: 'question',
-		message: 'Which region?',
-	};
+it.each(['running', 'paused'])(
+	'keeps a %s reply blocked through a reload until cancellation settles',
+	async (phase) => {
+		openChat(phase === 'running');
+		const cancel = holdResponse();
+		const received = holdResponse();
+		const question = {
+			executionId: 'run',
+			clarificationId: 'question',
+			message: 'Which region?',
+		};
+		let canceled = false;
+		server.use(
+			rest.get(thread, (_, res, ctx) =>
+				res(
+					ctx.json({
+						threadId: 'chat',
+						messages: [],
+						pendingClarification: canceled ? null : question,
+					}),
+				),
+			),
+			rest.get(inputs, (_, res, ctx) =>
+				res(
+					ctx.json({
+						items: canceled ? [{ ...queued, status: 'held' }] : [queued],
+						activeExecutionId: canceled ? null : 'run',
+					}),
+				),
+			),
+			rest.post(`${base}${AI_API_PATH}/cancel`, async (_, res, ctx) => {
+				received.release();
+				await cancel.held;
+				canceled = true;
+				return res(ctx.json({ executionId: 'run', state: 'canceled' }));
+			}),
+		);
+		if (phase === 'paused') {
+			await useAIAssistantStore.getState().loadThread('chat');
+		}
+		const { result } = renderInputs();
+		const follow = renderHook(useSendFollowUp);
+		await waitFor(() => expect(result.current.items).toStrictEqual([queued]));
+		act(() => useAIAssistantStore.getState().cancelStream('chat'));
+		try {
+			await received.held;
+			await act(async () => {
+				await useAIAssistantStore.getState().loadThread('chat');
+			});
+			expect(follow.result.current.disabledReason).not.toBeNull();
+		} finally {
+			cancel.release();
+		}
+		await waitFor(() => expect(result.current.items[0]?.status).toBe('held'));
+		expect(follow.result.current.disabledReason).toBeNull();
+	},
+);
+
+it('reconciles a stop in another chat before a stale history request returns', async () => {
+	openChat();
+	const requested = holdResponse();
+	const history = holdResponse();
 	let canceled = false;
 	server.use(
-		rest.get(thread, (_, res, ctx) =>
-			res(
-				ctx.json({
-					threadId: 'chat',
-					messages: [],
-					pendingClarification: canceled ? null : question,
-				}),
-			),
-		),
-		rest.get(inputs, (_, res, ctx) =>
-			res(
-				ctx.json({
-					items: canceled ? [{ ...queued, status: 'held' }] : [queued],
-					activeExecutionId: canceled ? null : 'run',
-				}),
-			),
-		),
-		rest.post(`${base}${AI_API_PATH}/cancel`, async (_, res, ctx) => {
-			received.release();
-			await cancel.held;
+		rest.get(thread, async (_, res, ctx) => {
+			const activeExecutionId = canceled ? null : 'run';
+			if (activeExecutionId) {
+				requested.release();
+				await history.held;
+			}
+			return res(ctx.json({ threadId: 'chat', messages: [], activeExecutionId }));
+		}),
+		rest.post(`${base}${AI_API_PATH}/cancel`, (_, res, ctx) => {
 			canceled = true;
 			return res(ctx.json({ executionId: 'run', state: 'canceled' }));
 		}),
 	);
-	await useAIAssistantStore.getState().loadThread('chat');
-	const { result } = renderInputs();
-	const follow = renderHook(useSendFollowUp);
-	await waitFor(() => expect(result.current.items).toStrictEqual([queued]));
-	act(() => useAIAssistantStore.getState().cancelStream('chat'));
+
+	const store = useAIAssistantStore.getState();
+	const loading = store.loadThread('chat');
+	await requested.held;
+	store.cancelStream('chat');
+	store.startNewConversation();
 	try {
-		await received.held;
-		await act(async () => {
-			await useAIAssistantStore.getState().loadThread('chat');
-		});
-		expect(follow.result.current.disabledReason).not.toBeNull();
+		await waitFor(() =>
+			expect(useAIAssistantStore.getState().streams.chat).toBeUndefined(),
+		);
 	} finally {
-		cancel.release();
+		history.release();
+		await loading;
 	}
-	await waitFor(() => expect(result.current.items[0]?.status).toBe('held'));
-	expect(follow.result.current.disabledReason).toBeNull();
+	expect(useAIAssistantStore.getState().streams.chat).toBeUndefined();
 });
 
 it('refreshes an edit conflict without overwriting a newer revision', async () => {

@@ -244,7 +244,7 @@ function resetStreamingState(
 	const previous = waiting ? s.streams[conversationId] : undefined;
 	s.streams[conversationId] = {
 		isStreaming: true,
-		executionId: previous?.executionId,
+		executionId: waiting === 'stopping' ? undefined : previous?.executionId,
 		streamingContent: '',
 		streamingStatus: waiting ?? '',
 		streamingEvents: [],
@@ -1173,8 +1173,8 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					background &&
 					(!get().conversations[threadId]?.threadId ||
 						get().conversations[threadId].archived ||
-						get().loadingThreadIds.includes(threadId) ||
-						(stream?.isStreaming && !recoveringId) ||
+						(!recoveringId &&
+							(get().loadingThreadIds.includes(threadId) || stream?.isStreaming)) ||
 						hasPendingInput(threadId, get))
 				) {
 					return;
@@ -1192,14 +1192,11 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					const current = get().conversations[threadId];
 					const decision = detail.pendingApproval ?? detail.pendingClarification;
 					const replayId = decision ? null : detail.activeExecutionId;
-					// A decision fetched before cancellation can arrive after it has settled.
+					// A stale refresh must not rejoin a stopped reply or reopen a canceled question.
 					if (
-						(decision && get().streams[threadId] !== stream) ||
 						(background && (!current?.threadId || current.archived)) ||
-						(recoveringId && get().streams[threadId]?.executionId !== recoveringId) ||
-						(!replayUnavailable &&
-							replayId &&
-							get().streams[threadId]?.executionId === replayId)
+						get().streams[threadId] !== stream ||
+						(!replayUnavailable && replayId && stream?.executionId === replayId)
 					) {
 						if (trackLoading) {
 							set((s) => setThreadLoading(s, threadId, false));
@@ -1627,8 +1624,8 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					if (!executionId || get().streams[conversationId] !== stopping) {
 						return;
 					}
-					// A paused stream has no reader. Restore its ID only after cancel settles
-					// so a pending-input refresh cannot reopen the old decision mid-request.
+					// A live reply can pause while the cancel request is in flight.
+					// Resume polling only once the server has handled the request.
 					set((s) => {
 						const current = s.streams[conversationId];
 						current.executionId = executionId;
