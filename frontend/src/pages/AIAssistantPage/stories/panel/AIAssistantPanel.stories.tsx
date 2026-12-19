@@ -42,7 +42,7 @@ const pageStory = storyMocks(aiAssistantMocks, {
  * Noz in the floating panel the bottom strip's Ask Noz opens beside any page: the
  * thread, composer and cards of the Noz page at panel width.
  *
- * Route: every page inside the app shell; these stories use `/home`.
+ * Route: any page in the app shell, shown here on `/home` and `/services`.
  */
 const meta = {
 	title: 'Pages/Noz/Panel',
@@ -105,8 +105,9 @@ export const DraftWhileStreaming: Story = {
 	play: typeDraft,
 };
 
-/** The interrupt menu open above a draft at floating panel width. */
+/** The Services page adds context automatically. The draft can still steer Noz. */
 export const InterruptMenu: Story = {
+	parameters: { signoz: { route: ROUTES.APPLICATION, layout: 'app' } },
 	args: { agent: 'streaming', contents: BRIEF },
 	play: openPanelInterruptMenu,
 };

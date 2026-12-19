@@ -244,7 +244,7 @@ export const aiAssistantMocks = defineStoryMocks({
 		agent: choiceControl<AgentState>('Agent', {
 			group: AGENT,
 			description:
-				'Queue a follow-up or steer while Noz is thinking or replying. A pending approval or question still needs an answer first.',
+				'Queue or steer while Noz replies. Interrupted shows a correction received before the first text. Answer a pending approval or question first.',
 			options: AGENT_STATES,
 			value: 'idle',
 		}),

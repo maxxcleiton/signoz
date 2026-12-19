@@ -79,6 +79,7 @@ export const BRIEF: ThreadPart[] = [];
 /** What the agent is doing when the thread opens. */
 export const AGENT_STATES = [
 	'idle',
+	'interrupted',
 	'thinking',
 	'streaming',
 	'awaiting-approval',
@@ -361,7 +362,7 @@ const user = (
 
 const assistant = (
 	id: string,
-	content: string,
+	content: string | null,
 	extra: Partial<Turn> = {},
 ): Turn => ({
 	messageId: id,
@@ -372,7 +373,7 @@ const assistant = (
 	...extra,
 });
 
-const turnsFor = (parts: readonly ThreadPart[]): Turn[] => {
+const turnsFor = (parts: readonly ThreadPart[], agent: AgentState): Turn[] => {
 	const prose = proseFor(parts);
 	const blocks: MessageBlock[] = parts.includes('activity')
 		? activityBlocks(prose)
@@ -435,6 +436,25 @@ const turnsFor = (parts: readonly ThreadPart[]): Turn[] => {
 
 	turns.push(
 		user('message-upstream-ask', 'Which upstream is rate-limiting us?'),
+	);
+	if (agent === 'interrupted') {
+		turns.push(
+			assistant(MESSAGE_IDS.final, null, {
+				complete: false,
+				blocks: asBlocks([
+					...oneStepBlocks().filter((block) => block.type === 'tool_call'),
+					{
+						type: 'steering',
+						inputId: 'retries',
+						content: 'Check retries from checkout first.',
+					},
+				]),
+			}),
+		);
+		return turns;
+	}
+
+	turns.push(
 		assistant(MESSAGE_IDS.final, FINAL_ANSWER, {
 			blocks: parts.includes('one-step') ? asBlocks(oneStepBlocks()) : undefined,
 			feedbackRating: parts.includes('voted')
@@ -615,7 +635,7 @@ export const threadDetailResponse = (
 	agent: AgentState,
 	approval: ApprovalKind = 'modify',
 ): ThreadDetailResponseDTO => {
-	const messages = stamped(turnsFor(parts));
+	const messages = stamped(turnsFor(parts, agent));
 
 	return {
 		threadId: THREAD_ID,

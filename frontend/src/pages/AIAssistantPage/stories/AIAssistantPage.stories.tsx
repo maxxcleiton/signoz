@@ -156,6 +156,11 @@ export const SteeredReply: Story = {
 	args: { contents: ['activity', 'steering', 'prose'] },
 };
 
+/** The correction remains in the thread after Interrupt, before Noz wrote an answer. */
+export const InterruptedAfterSteering: Story = {
+	args: { agent: 'interrupted', contents: BRIEF },
+};
+
 /** Scrolled up while Noz replies: a shimmering Latest pill leads back to the end. */
 export const ScrolledUp: Story = {
 	args: { agent: 'streaming' },
