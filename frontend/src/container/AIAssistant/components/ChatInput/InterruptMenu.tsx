@@ -5,7 +5,6 @@ import { Typography } from '@signozhq/ui/typography';
 import type { ThreadInputMode } from 'api/ai-assistant/threadInputs.types';
 
 interface InterruptMenuProps {
-	canSteer: boolean;
 	hasContext: boolean;
 	disabledReason?: string;
 	onSubmit: (mode: ThreadInputMode) => Promise<void>;
@@ -13,15 +12,13 @@ interface InterruptMenuProps {
 }
 
 export default function InterruptMenu({
-	canSteer,
 	hasContext,
 	disabledReason,
 	onSubmit,
 	onInterrupt,
 }: InterruptMenuProps): JSX.Element {
-	const items: DropdownItemType[] = [];
-	if (canSteer) {
-		items.push({
+	const items: DropdownItemType[] = [
+		{
 			type: 'item',
 			value: 'steer',
 			label: 'Steer with message',
@@ -32,9 +29,7 @@ export default function InterruptMenu({
 				? 'Steer accepts text only. Remove context or queue this message.'
 				: disabledReason,
 			onClick: (): void => void onSubmit('steer'),
-		});
-	}
-	items.push(
+		},
 		{
 			type: 'item',
 			value: 'queue',
@@ -66,7 +61,7 @@ export default function InterruptMenu({
 			danger: true,
 			onClick: onInterrupt,
 		},
-	);
+	];
 
 	return (
 		<Dropdown

@@ -24,7 +24,6 @@ import { resolveAssistantError } from '../utils/resolveAssistantError';
 interface ThreadInputs {
 	items: ThreadInput[];
 	canSubmit: boolean;
-	canSteer: boolean;
 	isSaving: boolean;
 	error: string | null;
 	submit: (
@@ -44,9 +43,6 @@ function inputError(error: unknown): string {
 		const code = error.response?.data?.error?.code;
 		if (code === 'input_limit') {
 			return 'The queue is full. Remove a pending message to add another.';
-		}
-		if (code === 'steering_disabled') {
-			return 'Steering is unavailable. Queue a follow-up instead.';
 		}
 		if (code === 'input_conflict' || code === 'input_not_found') {
 			return 'The conversation changed. Review the latest messages and try again.';
@@ -228,7 +224,6 @@ export function useThreadInputs(
 		executionId &&
 		data?.activeExecutionId === executionId,
 	);
-	const canSteer = canSubmit && data?.steeringEnabled === true;
 	const previous = useRef<CreateThreadInput>();
 	const submit = useCallback(
 		async (
@@ -241,8 +236,7 @@ export function useThreadInputs(
 				!executionId ||
 				!threadId ||
 				saving.current.has(threadId) ||
-				!content.trim() ||
-				(mode === 'steer' && !canSteer)
+				!content.trim()
 			) {
 				return false;
 			}
@@ -266,7 +260,7 @@ export function useThreadInputs(
 			}
 			return saved;
 		},
-		[canSteer, canSubmit, executionId, save, threadId],
+		[canSubmit, executionId, save, threadId],
 	);
 	const connectComposer = useAIAssistantStore((s) => s.connectComposer);
 	const isSaving = isLoading && variables?.threadId === threadId;
@@ -301,7 +295,6 @@ export function useThreadInputs(
 	return {
 		items: data?.items ?? [],
 		canSubmit,
-		canSteer,
 		isSaving,
 		error:
 			error && variables?.threadId === threadId ? inputError(error) : loadError,

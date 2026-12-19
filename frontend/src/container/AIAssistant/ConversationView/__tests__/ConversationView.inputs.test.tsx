@@ -79,7 +79,6 @@ function renderComposer(
 	jest.mocked(useThreadInputs).mockReturnValue({
 		items: [],
 		canSubmit: true,
-		canSteer: true,
 		isSaving: false,
 		error: null,
 		submit,
@@ -168,13 +167,11 @@ describe('Composer during a reply', () => {
 
 	it('leaves a failed queue submission in the composer for retry', async () => {
 		submit.mockResolvedValue(false);
-		const user = renderComposer({ canSteer: false });
+		const user = renderComposer();
 		const draft = screen.getByTestId('ai-chat-input-textarea');
 		await user.type(draft, 'Next');
 		await user.click(screen.getByTestId('ai-chat-input-stop'));
-		const queue = await screen.findByTestId('ai-chat-input-queue');
-		expect(screen.queryByTestId('ai-chat-input-steer')).not.toBeInTheDocument();
-		await user.click(queue);
+		await user.click(await screen.findByTestId('ai-chat-input-queue'));
 		expect(submit).toHaveBeenCalledWith('queue', 'Next', undefined);
 		expect(draft).toHaveValue('Next');
 		expect(cancelStream).not.toHaveBeenCalled();

@@ -66,7 +66,6 @@ interface ChatInputProps {
 		text: string,
 		contexts?: MessageContext[],
 	) => Promise<boolean>;
-	canSteer?: boolean;
 	onCancel?: () => void;
 	disabled?: boolean;
 	/** Keeps the field editable but blocks sending. */
@@ -221,7 +220,6 @@ function fileToDataUrl(file: File): Promise<string> {
 export default function ChatInput({
 	onSend,
 	onSubmitInput,
-	canSteer = false,
 	onCancel,
 	disabled,
 	sendDisabled = false,
@@ -490,7 +488,7 @@ export default function ChatInput({
 				if (
 					cannotSubmit ||
 					!onSubmitInput ||
-					(mode === 'steer' && (!canSteer || selectedContexts.length > 0))
+					(mode === 'steer' && selectedContexts.length > 0)
 				) {
 					return;
 				}
@@ -530,7 +528,6 @@ export default function ChatInput({
 			isStreaming,
 			cannotSubmit,
 			onSubmitInput,
-			canSteer,
 			selectedContexts,
 			autoContexts,
 			capText,
@@ -981,7 +978,6 @@ export default function ChatInput({
 
 					{isStreaming && onCancel && (
 						<InterruptMenu
-							canSteer={canSteer}
 							hasContext={selectedContexts.length > 0}
 							disabledReason={cannotSubmit ? followUpHint : undefined}
 							onSubmit={handleSend}

@@ -134,12 +134,6 @@ export const InterruptMenuWithContext: Story = {
 	play: openMenuWithContext,
 };
 
-/** The server has disabled steering, leaving Queue and Interrupt available. */
-export const InterruptMenuWithoutSteering: Story = {
-	args: { agent: 'thinking', contents: BRIEF, steering: false },
-	play: openInterruptMenu,
-};
-
 /** A queued question open for editing while Noz continues to reply. */
 export const EditingFollowUp: Story = {
 	args: { agent: 'streaming', contents: BRIEF, followUps: ['queued'] },

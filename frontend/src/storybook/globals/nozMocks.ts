@@ -129,7 +129,6 @@ export const nozMocks = defineStoryMocks({
 								ctx.json<ThreadInputsResponse>({
 									items: [],
 									activeExecutionId: null,
-									steeringEnabled: true,
 								}),
 							),
 					),

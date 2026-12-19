@@ -76,7 +76,7 @@ it.each(['queue', 'steer'] as const)(
 		const requests: CreateThreadInput[] = [];
 		server.use(
 			rest.get(inputs, (_, res, ctx) =>
-				res(ctx.json({ items, activeExecutionId: 'run', steeringEnabled: true })),
+				res(ctx.json({ items, activeExecutionId: 'run' })),
 			),
 			rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
 				requests.push(req.body);
@@ -90,7 +90,7 @@ it.each(['queue', 'steer'] as const)(
 			}),
 		);
 		const { result } = renderInputs();
-		await waitFor(() => expect(result.current.canSteer).toBe(true));
+		await waitFor(() => expect(result.current.canSubmit).toBe(true));
 
 		await act(async () => {
 			await expect(
@@ -124,9 +124,7 @@ it('accepts follow-ups if an idle queue read overlaps the start of a reply', asy
 				reading.release();
 				await idle.held;
 			}
-			return res(
-				ctx.json({ items: [], activeExecutionId, steeringEnabled: true }),
-			);
+			return res(ctx.json({ items: [], activeExecutionId }));
 		}),
 	);
 	const { result } = renderInputs();
@@ -150,9 +148,7 @@ it('queues a suggested action with the current page context without replacing th
 	const requests: CreateThreadInput[] = [];
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
-			res(
-				ctx.json({ items: [], activeExecutionId: 'run', steeringEnabled: false }),
-			),
+			res(ctx.json({ items: [], activeExecutionId: 'run' })),
 		),
 		rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
 			requests.push(req.body);
@@ -186,7 +182,6 @@ it('retries a transient queue read failure during a reply', async () => {
 					ctx.json({
 						items: [queued],
 						activeExecutionId: 'run',
-						steeringEnabled: true,
 					}),
 				),
 			),
@@ -207,9 +202,7 @@ it('shows how to free space only while the affected run is active', async () => 
 	openChat();
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
-			res(
-				ctx.json({ items: [], activeExecutionId: 'run', steeringEnabled: true }),
-			),
+			res(ctx.json({ items: [], activeExecutionId: 'run' })),
 		),
 		rest.post(inputs, (_, res, ctx) =>
 			res(ctx.status(409), ctx.json({ error: { code: 'input_limit' } })),
@@ -232,7 +225,7 @@ it('recognizes a saved input even if the acknowledgement failed', async () => {
 	const items: ThreadInput[] = [];
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
-			res(ctx.json({ items, activeExecutionId: 'run', steeringEnabled: true })),
+			res(ctx.json({ items, activeExecutionId: 'run' })),
 		),
 		rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
 			items.push({ ...queued, ...req.body });
@@ -255,9 +248,7 @@ it('reuses a submission id after a lost response but not after a successful save
 	const ids: string[] = [];
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
-			res(
-				ctx.json({ items: [], activeExecutionId: 'run', steeringEnabled: true }),
-			),
+			res(ctx.json({ items: [], activeExecutionId: 'run' })),
 		),
 		rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
 			ids.push(req.body.inputId);
@@ -307,7 +298,6 @@ it('keeps the queue visible while a stopped run settles and removes the held rev
 				ctx.json({
 					items: removed ? [] : items,
 					activeExecutionId: stopped ? null : 'run',
-					steeringEnabled: true,
 				}),
 			);
 		}),
@@ -344,7 +334,6 @@ it('refreshes an edit conflict without overwriting a newer revision', async () =
 				ctx.json({
 					items: [item],
 					activeExecutionId: 'run',
-					steeringEnabled: false,
 				}),
 			),
 		),
@@ -356,7 +345,6 @@ it('refreshes an edit conflict without overwriting a newer revision', async () =
 	);
 	const { result } = renderInputs();
 	await waitFor(() => expect(result.current.canSubmit).toBe(true));
-	expect(result.current.canSteer).toBe(false);
 
 	await act(async () => {
 		await expect(result.current.edit(queued, 'Check new logs')).resolves.toBe(
@@ -562,7 +550,7 @@ it('queues after a replay gap and reconciles the saved reply when the run ends',
 			),
 		),
 		rest.get(inputs, (_, res, ctx) =>
-			res(ctx.json({ items: [], activeExecutionId, steeringEnabled: true })),
+			res(ctx.json({ items: [], activeExecutionId })),
 		),
 		rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
 			requests.push(req.body);
@@ -608,9 +596,7 @@ it('rejoins a missed handoff and releases the composer when the new run fails', 
 	openChat(false);
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
-			res(
-				ctx.json({ items: [], activeExecutionId: 'next', steeringEnabled: true }),
-			),
+			res(ctx.json({ items: [], activeExecutionId: 'next' })),
 		),
 		rest.get(thread, (_, res, ctx) =>
 			res(ctx.json({ threadId: 'chat', activeExecutionId: 'next', messages: [] })),
@@ -646,9 +632,7 @@ it('reconciles a steering status and follows a queued turn without switching bac
 	let run = 'run';
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
-			res(
-				ctx.json({ items: [item], activeExecutionId: run, steeringEnabled: true }),
-			),
+			res(ctx.json({ items: [item], activeExecutionId: run })),
 		),
 		rest.get(thread, (_, res, ctx) =>
 			res(
@@ -696,7 +680,7 @@ it('reconciles a steering status and follows a queued turn without switching bac
 		);
 	const opening = useAIAssistantStore.getState().loadThread('chat');
 	const { result } = renderInputs();
-	await waitFor(() => expect(result.current.canSteer).toBe(true));
+	await waitFor(() => expect(result.current.canSubmit).toBe(true));
 	await act(async () => incoming.release());
 	await waitFor(() => expect(result.current.items[0].status).toBe('accepted'));
 

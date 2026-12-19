@@ -135,7 +135,6 @@ const withSteering = (
 
 const inputHandlers = (
 	states: readonly InputState[],
-	steeringEnabled: boolean,
 	active: boolean,
 	response: MockResponse,
 ): RequestHandler[] => {
@@ -170,7 +169,6 @@ const inputHandlers = (
 				return {
 					items: threadId === THREAD_ID ? [...items.values()] : [],
 					activeExecutionId: active && threadId === THREAD_ID ? EXECUTION_ID : null,
-					steeringEnabled,
 				};
 			}),
 		),
@@ -255,11 +253,6 @@ export const aiAssistantMocks = defineStoryMocks({
 			options: INPUT_STATES,
 			value: [],
 		}),
-		steering: toggleControl('Steering enabled', {
-			group: AGENT,
-			description: 'Offers Steer with message in the interrupt menu.',
-			value: true,
-		}),
 		approval: choiceControl<ApprovalKind>('Approval', {
 			group: AGENT,
 			description:
@@ -284,7 +277,6 @@ export const aiAssistantMocks = defineStoryMocks({
 	handlers: (values, response) => [
 		...inputHandlers(
 			values.followUps,
-			values.steering,
 			values.conversation && Boolean(STREAMS[values.agent]),
 			response,
 		),

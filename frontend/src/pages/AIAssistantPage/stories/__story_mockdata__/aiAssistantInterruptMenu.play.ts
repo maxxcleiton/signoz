@@ -35,11 +35,7 @@ const withInterruptMenu =
 			const interrupt = screen.getByTestId('ai-chat-input-interrupt');
 			await expect(interrupt).toBeVisible();
 			await expect(interrupt).not.toHaveAttribute('aria-disabled', 'true');
-			const steer = screen.queryByTestId('ai-chat-input-steer');
-			if (!context.args.steering) {
-				await expect(steer).toBeNull();
-				return;
-			}
+			const steer = screen.getByTestId('ai-chat-input-steer');
 			await expect(steer).toBeVisible();
 			if (attachContext) {
 				await expect(steer).toHaveAttribute('aria-disabled', 'true');

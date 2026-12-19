@@ -258,7 +258,6 @@ export default function ConversationView({
 					key={`composer-${conversation?.composerId ?? conversationId}`}
 					onSend={handleSend}
 					onSubmitInput={threadInputs.submit}
-					canSteer={threadInputs.canSteer}
 					onCancel={canInterrupt ? handleCancel : undefined}
 					disabled={inputDisabled}
 					sendDisabled={sendDisabled}

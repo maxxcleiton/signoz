@@ -24,7 +24,7 @@ export interface ThreadInput {
 export interface ThreadInputsResponse {
 	items: ThreadInput[];
 	activeExecutionId: string | null;
-	steeringEnabled: boolean;
+	steeringEnabled?: boolean;
 }
 
 export type CreateThreadInput = Pick<
