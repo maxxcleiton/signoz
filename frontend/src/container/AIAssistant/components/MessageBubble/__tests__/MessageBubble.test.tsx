@@ -81,6 +81,25 @@ describe('MessageBubble — error rendering', () => {
 	});
 });
 
+it('shows a correction without feedback controls when there is no reply to rate', () => {
+	render(
+		<MessageBubble
+			message={{
+				id: 'stopped',
+				role: 'assistant',
+				content: '',
+				blocks: [{ type: 'steering', inputId: 'guide', content: 'Skip retries.' }],
+				createdAt: 0,
+			}}
+		/>,
+	);
+
+	expect(screen.getByTestId('ai-steering-guide')).toHaveTextContent(
+		'Skip retries.',
+	);
+	expect(screen.queryByLabelText('Copy message')).not.toBeInTheDocument();
+});
+
 describe('MessageBubble — added contexts', () => {
 	it('shows the resources a question was @-picked with, not the page it came from', () => {
 		render(

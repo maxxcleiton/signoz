@@ -231,13 +231,16 @@ export default function MessageBubble({
 						</div>
 					)}
 
-					{!isUser && !isError && !message.isRateLimitError && (
-						<MessageFeedback
-							message={message}
-							onRegenerate={onRegenerate}
-							isLastAssistant={isLastAssistant}
-						/>
-					)}
+					{!isUser &&
+						!isError &&
+						!message.isRateLimitError &&
+						message.content.trim() && (
+							<MessageFeedback
+								message={message}
+								onRegenerate={onRegenerate}
+								isLastAssistant={isLastAssistant}
+							/>
+						)}
 
 					{isUser && <UserMessageActions message={message} />}
 				</div>

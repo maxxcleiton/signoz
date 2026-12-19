@@ -84,14 +84,6 @@ function newStreamController(conversationId: string): AbortController {
 	return ctrl;
 }
 
-/**
- * Gracefully disconnects from a conversation's SSE stream:
- * 1. Aborts the HTTP connection (backend execution keeps running).
- * 2. Commits any buffered text as a message so it's not lost.
- * 3. Removes the stream entry.
- *
- * Safe to call even if the conversation is not currently streaming.
- */
 async function fetchAllThreadSummaries(
 	archived: 'true' | 'false',
 ): Promise<ThreadSummary[]> {
@@ -111,6 +103,45 @@ async function fetchAllThreadSummaries(
 	return allThreads;
 }
 
+function commitBufferedReply(
+	state: AIAssistantStore,
+	conversationId: string,
+	outcome: 'complete' | 'interrupted' | 'failed',
+): void {
+	const conv = state.conversations[conversationId];
+	const stream = state.streams[conversationId];
+	if (!conv || !stream) {
+		return;
+	}
+
+	// A failed attempt discards model output, but the user's acknowledged corrections remain.
+	const content = outcome === 'failed' ? '' : stream.streamingContent;
+	const events =
+		outcome === 'failed'
+			? stream.streamingEvents.filter((event) => event.kind === 'steering')
+			: stream.streamingEvents;
+	if (!content.trim() && !events.some((event) => event.kind === 'steering')) {
+		return;
+	}
+
+	const blocks = streamEventsToBlocks(events);
+	conv.messages.push({
+		id: stream.streamingMessageId ?? uuidv4(),
+		role: 'assistant',
+		content,
+		blocks: blocks.length > 0 ? blocks : undefined,
+		actions:
+			outcome === 'complete' ? (stream.streamingActions ?? undefined) : undefined,
+		createdAt: Date.now(),
+	});
+	conv.updatedAt = Date.now();
+	if (outcome === 'complete' && content.trim()) {
+		dropUnreadReply(state, conversationId);
+		state.unreadReplyIds.push(conversationId);
+	}
+}
+
+// Stop the reader only. Archiving and clearing should leave the execution running.
 function disconnectAndCommit(
 	conversationId: string,
 	set: StoreSetter,
@@ -118,30 +149,12 @@ function disconnectAndCommit(
 ): void {
 	abortStream(conversationId);
 
-	const stream = get().streams[conversationId];
-	if (!stream) {
-		return;
+	if (get().streams[conversationId]) {
+		set((s) => {
+			commitBufferedReply(s, conversationId, 'interrupted');
+			delete s.streams[conversationId];
+		});
 	}
-
-	set((s) => {
-		const st = s.streams[conversationId];
-		if (!st) {
-			return;
-		}
-		const conv = s.conversations[conversationId];
-		if (conv && st.streamingContent.trim()) {
-			const blocks = streamEventsToBlocks(st.streamingEvents);
-			conv.messages.push({
-				id: st.streamingMessageId ?? uuidv4(),
-				role: 'assistant',
-				content: st.streamingContent,
-				blocks: blocks.length > 0 ? blocks : undefined,
-				createdAt: Date.now(),
-			});
-			conv.updatedAt = Date.now();
-		}
-		delete s.streams[conversationId];
-	});
 }
 
 // ---------------------------------------------------------------------------
@@ -309,8 +322,8 @@ async function streamWithRetry(
 				throw err;
 			}
 
-			// Drop partial content/events from the failed attempt before retrying.
 			set((s) => {
+				commitBufferedReply(s, conversationId, 'failed');
 				resetStreamingState(s, conversationId);
 			});
 		} finally {
@@ -573,29 +586,8 @@ function finalizeStreamingMessage(
 	if (!stream) {
 		return;
 	}
-	const {
-		streamingMessageId,
-		streamingContent,
-		streamingEvents,
-		streamingActions,
-	} = stream;
-
 	set((s) => {
-		const conv = s.conversations[conversationId];
-		if (conv && streamingContent.trim()) {
-			const blocks = streamEventsToBlocks(streamingEvents);
-			conv.messages.push({
-				id: streamingMessageId ?? uuidv4(),
-				role: 'assistant',
-				content: streamingContent,
-				blocks: blocks.length > 0 ? blocks : undefined,
-				actions: streamingActions ?? undefined,
-				createdAt: Date.now(),
-			});
-			conv.updatedAt = Date.now();
-			dropUnreadReply(s, conversationId);
-			s.unreadReplyIds.push(conversationId);
-		}
+		commitBufferedReply(s, conversationId, 'complete');
 		delete s.streams[conversationId];
 	});
 	if (stream.nextExecutionId) {
@@ -643,6 +635,7 @@ function finalizeStreamingError(
 	}
 
 	set((s) => {
+		commitBufferedReply(s, conversationId, 'failed');
 		const conv = s.conversations[conversationId];
 		if (conv) {
 			conv.messages.push({
@@ -1108,14 +1101,31 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 				});
 				try {
 					const detail = await getThreadDetail(threadId);
+					const current = get().conversations[threadId];
+					if (background && (!current?.threadId || current.archived)) {
+						set((s) => setThreadLoading(s, threadId, false));
+						return;
+					}
+					const replayId =
+						detail.pendingApproval || detail.pendingClarification
+							? null
+							: detail.activeExecutionId;
 					set((s) => {
 						s.conversations[threadId] = {
 							id: threadId,
 							threadId: detail.threadId,
 							title: detail.title ?? undefined,
+							// SSE replays the active reply from the start, including its saved checkpoint.
 							messages: (detail.messages ?? [])
-								.filter((m) => m.content != null && m.content.trim() !== '')
-								.map(toMessage),
+								.filter(
+									(m) =>
+										!(replayId && m.role === 'assistant' && m.executionId === replayId),
+								)
+								.map(toMessage)
+								.filter(
+									(m) =>
+										m.content.trim() || m.blocks?.some((b) => b.type === 'steering'),
+								),
 							createdAt: toMs(detail.createdAt),
 							updatedAt: toMs(detail.updatedAt),
 							archived: detail.archived,
@@ -1146,18 +1156,13 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					// there's no "originating action" to redo — reopening the
 					// same dead executionId would just re-emit the failure.
 					// Report the failure without offering to repeat the original send.
-					if (
-						detail.activeExecutionId &&
-						!streamControllers.has(threadId) &&
-						!detail.pendingApproval &&
-						!detail.pendingClarification
-					) {
+					if (replayId && !streamControllers.has(threadId)) {
 						set((s) => {
 							resetStreamingState(s, threadId);
 						});
 						const ctrl = newStreamController(threadId);
 						try {
-							await runStreamingLoop(detail.activeExecutionId, {
+							await runStreamingLoop(replayId, {
 								conversationId: threadId,
 								set,
 								signal: ctrl.signal,
@@ -1487,11 +1492,11 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					console.error('[AIAssistant] rejectAction failed:', err);
 				}
 				set((s) => {
-					const st = s.streams[conversationId];
-					if (st) {
-						st.pendingApproval = null;
-						st.streamingStatus = '';
-						st.isStreaming = false;
+					if (
+						s.streams[conversationId]?.pendingApproval?.approvalId === approvalId
+					) {
+						commitBufferedReply(s, conversationId, 'failed');
+						delete s.streams[conversationId];
 					}
 				});
 			},

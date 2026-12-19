@@ -1,4 +1,5 @@
 import {
+	ApprovalActionTypeDTO,
 	ErrorCodeDTO,
 	MessageContextDTOSource,
 	MessageContextDTOType,
@@ -59,6 +60,28 @@ function errorEvent(
 		executionId,
 		error: { code, message: 'backend message' },
 		retryAction,
+	};
+}
+
+const correction = {
+	type: 'steering',
+	inputId: 'guide',
+	content: 'Check only checkout.',
+};
+
+function acceptedCorrection(executionId: string): SSEEvent {
+	return {
+		type: 'input_status',
+		eventId: 2,
+		executionId,
+		input: {
+			executionId,
+			inputId: correction.inputId,
+			mode: 'steer',
+			status: 'accepted',
+			content: correction.content,
+			revision: 3,
+		},
 	};
 }
 
@@ -204,10 +227,11 @@ describe('useAIAssistantStore — streaming error handling', () => {
 	it('recovers silently when an auto-flagged error succeeds on retry', async () => {
 		jest.useFakeTimers();
 		chat.createThread.mockResolvedValue('thread-4');
-		chat.sendMessage.mockResolvedValue('exec');
+		chat.sendMessage.mockResolvedValueOnce('exec').mockResolvedValueOnce('retry');
 		chat.streamEvents
 			.mockReturnValueOnce(
 				eventStream([
+					acceptedCorrection('exec'),
 					errorEvent('exec', ErrorCodeDTO.internal_error, RetryActionDTO.auto),
 				]),
 			)
@@ -215,7 +239,7 @@ describe('useAIAssistantStore — streaming error handling', () => {
 				eventStream([
 					{
 						type: 'message',
-						executionId: 'exec',
+						executionId: 'retry',
 						messageId: 'm1',
 						delta: 'Recovered',
 						done: true,
@@ -231,12 +255,11 @@ describe('useAIAssistantStore — streaming error handling', () => {
 		// 1 initial attempt + 1 silent auto retry, then success — no error bubble.
 		expect(chat.sendMessage).toHaveBeenCalledTimes(2);
 		const conv = useAIAssistantStore.getState().conversations['thread-4'];
-		expect(conv.messages).toHaveLength(2);
-		expect(conv.messages[0]).toMatchObject({ role: 'user', content: 'hi' });
-		expect(conv.messages[1]).toMatchObject({
-			role: 'assistant',
-			content: 'Recovered',
-		});
+		expect(conv.messages).toMatchObject([
+			{ role: 'user', content: 'hi' },
+			{ blocks: [correction] },
+			{ role: 'assistant', content: 'Recovered' },
+		]);
 		expect(conv.messages.some((m) => m.isError)).toBe(false);
 	});
 
@@ -509,6 +532,130 @@ describe('useAIAssistantStore — loading threads', () => {
 			s.activeConversationId = null;
 		});
 	});
+
+	it.each(['done', 'cancel', 'error', 'rejection'] as const)(
+		'keeps a correction when %s comes before the first assistant text',
+		async (end) => {
+			chat.getThreadDetail.mockResolvedValueOnce({
+				...detail('chat'),
+				activeExecutionId: 'run',
+			});
+			chat.cancelExecution.mockResolvedValueOnce(undefined);
+			chat.streamEvents.mockReturnValueOnce(
+				(async function* events(): AsyncGenerator<SSEEvent> {
+					yield acceptedCorrection('run');
+					if (end === 'rejection') {
+						yield {
+							type: 'approval',
+							executionId: 'run',
+							approvalId: 'request',
+							actionType: ApprovalActionTypeDTO.modify,
+							resourceType: 'dashboard',
+							summary: 'Change alert threshold',
+						};
+					} else if (end === 'cancel') {
+						useAIAssistantStore.getState().cancelStream('chat');
+					} else if (end === 'error') {
+						yield errorEvent(
+							'run',
+							ErrorCodeDTO.internal_error,
+							RetryActionDTO.manual,
+						);
+					}
+				})(),
+			);
+
+			const store = useAIAssistantStore.getState();
+			await store.loadThread('chat');
+			if (end === 'rejection') {
+				await store.rejectAction('chat', 'request');
+			}
+
+			const { messages } = useAIAssistantStore.getState().conversations.chat;
+			expect(messages).toMatchObject([
+				{ blocks: [correction] },
+				...(end === 'error' ? [{ isError: true }] : []),
+			]);
+		},
+	);
+
+	it('restores corrections from a stopped turn and replays the active checkpoint only once', async () => {
+		const saved = {
+			role: MessageRoleDTO.assistant,
+			complete: false,
+			createdAt: '2026-11-17T00:00:00Z',
+			updatedAt: '2026-11-17T00:00:01Z',
+		};
+		const earlier = { ...correction, inputId: 'prior', content: 'Check errors.' };
+		const response: ThreadDetailResponse = {
+			...detail('chat'),
+			activeExecutionId: 'run',
+			messages: [
+				{
+					...saved,
+					messageId: 'stopped',
+					executionId: 'old',
+					content: null,
+					blocks: [earlier],
+				},
+				{
+					...saved,
+					messageId: 'current',
+					executionId: 'run',
+					content: 'Loading',
+					blocks: [correction],
+				},
+			],
+		};
+		chat.getThreadDetail.mockResolvedValueOnce(response);
+		chat.streamEvents.mockReturnValueOnce(
+			eventStream([
+				acceptedCorrection('run'),
+				{
+					type: 'message',
+					messageId: 'current',
+					executionId: 'run',
+					delta: 'Ready',
+					done: true,
+				},
+			]),
+		);
+
+		await useAIAssistantStore.getState().loadThread('chat');
+
+		expect(
+			useAIAssistantStore.getState().conversations.chat.messages,
+		).toMatchObject([
+			{ id: 'stopped', blocks: [earlier] },
+			{ id: 'current', blocks: [correction, { type: 'text', content: 'Ready' }] },
+		]);
+	});
+
+	it.each([
+		['archiveConversation', { archived: true }],
+		['clearConversation', { threadId: undefined }],
+	] as const)(
+		'ignores a background response after %s',
+		async (action, expected) => {
+			const store = useAIAssistantStore.getState();
+			chat.getThreadDetail.mockResolvedValueOnce(detail('chat'));
+			await store.loadThread('chat');
+			chat.updateThread.mockResolvedValueOnce(undefined);
+			chat.getThreadDetail.mockResolvedValueOnce({
+				...detail('chat'),
+				activeExecutionId: 'run',
+			});
+
+			const loading = store.loadThread('chat', { background: true });
+			store[action]('chat');
+			await loading;
+
+			const { conversations, loadingThreadIds } = useAIAssistantStore.getState();
+			expect(loadingThreadIds).toStrictEqual([]);
+			expect(chat.streamEvents).not.toHaveBeenCalled();
+			expect(conversations.chat).toMatchObject(expected);
+		},
+	);
 
 	it('keeps each thread loading until its own request settles', async () => {
 		let resolveA: (value: ThreadDetailResponse) => void = () => undefined;
