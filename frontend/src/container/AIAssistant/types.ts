@@ -126,6 +126,8 @@ export interface Message {
  */
 export interface Conversation {
 	id: string;
+	/** Keep the draft mounted when a new chat gets its server ID. */
+	composerId?: string;
 	/** Opaque thread ID assigned by the backend after first message. */
 	threadId?: string;
 	messages: Message[];

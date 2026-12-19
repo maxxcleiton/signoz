@@ -192,6 +192,28 @@ describe('Composer during a reply', () => {
 		},
 	);
 
+	it('keeps the draft and only offers Interrupt for a running reply', async () => {
+		useAIAssistantStore.setState({
+			streams: { chat: { ...stream, executionId: undefined } },
+		});
+		const user = renderComposer({ canSubmit: false });
+		const draft = screen.getByTestId('ai-chat-input-textarea');
+		await user.type(draft, 'Next{Enter}');
+		expect(screen.queryByTestId('ai-chat-input-stop')).not.toBeInTheDocument();
+		act(() => {
+			useAIAssistantStore.setState({ streams: { chat: stream } });
+		});
+		expect(screen.getByTestId('ai-chat-input-stop')).toBeEnabled();
+		act(() => {
+			useAIAssistantStore.setState({
+				streams: { chat: { ...stream, streamingStatus: 'stopping' } },
+			});
+		});
+		expect(screen.queryByTestId('ai-chat-input-stop')).not.toBeInTheDocument();
+		expect(draft).toHaveValue('Next');
+		expect(sendMessage).not.toHaveBeenCalled();
+	});
+
 	it('keeps focus and accepts typing without sending across a queue handoff', async () => {
 		useAIAssistantStore.setState({
 			conversations: {

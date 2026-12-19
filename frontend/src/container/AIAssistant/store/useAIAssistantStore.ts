@@ -1067,6 +1067,7 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 							const mapped = {
 								id: thread.threadId,
 								threadId: thread.threadId,
+								composerId: existingEntry?.[1].composerId,
 								title: thread.title ?? undefined,
 								messages: existingEntry?.[1].messages ?? [],
 								createdAt: toMs(thread.createdAt),
@@ -1190,6 +1191,7 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 						s.conversations[threadId] = {
 							id: threadId,
 							threadId: detail.threadId,
+							composerId: current?.composerId,
 							title: detail.title ?? undefined,
 							messages: (detail.messages ?? [])
 								.map(toMessage)
@@ -1485,6 +1487,7 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 							set((s) => {
 								const conv = s.conversations[oldId];
 								if (conv) {
+									conv.composerId = oldId;
 									conv.id = newId;
 									conv.threadId = newId;
 									s.conversations[newId] = conv;

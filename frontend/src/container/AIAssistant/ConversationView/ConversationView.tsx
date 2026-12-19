@@ -54,6 +54,10 @@ export default function ConversationView({
 	const isStreamingHere = useAIAssistantStore(
 		(s) => s.streams[conversationId]?.isStreaming ?? false,
 	);
+	const canInterrupt = useAIAssistantStore((s) => {
+		const stream = s.streams[conversationId];
+		return Boolean(stream?.executionId) && stream?.streamingStatus !== 'stopping';
+	});
 	const isLoadingThread = useAIAssistantStore((s) =>
 		s.loadingThreadIds.includes(conversationId),
 	);
@@ -251,11 +255,11 @@ export default function ConversationView({
 					canSend={!isStreamingHere && !inputDisabled && !sendDisabled}
 				/>
 				<ChatInput
-					key={`composer-${conversationId}`}
+					key={`composer-${conversation?.composerId ?? conversationId}`}
 					onSend={handleSend}
 					onSubmitInput={threadInputs.submit}
 					canSteer={threadInputs.canSteer}
-					onCancel={handleCancel}
+					onCancel={canInterrupt ? handleCancel : undefined}
 					disabled={inputDisabled}
 					sendDisabled={sendDisabled}
 					disabledTooltip={inputDisabledTooltip}
