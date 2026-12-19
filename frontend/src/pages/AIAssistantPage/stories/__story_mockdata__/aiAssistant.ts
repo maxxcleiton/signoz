@@ -7,6 +7,7 @@ import type {
 	ApprovalSummaryDTO,
 	ChipsResponseDTO,
 	ClarificationSummaryDTO,
+	ManualReferenceDTO,
 	MessageActionDTO,
 	MessageSummaryDTO,
 	ThreadDetailResponseDTO,
@@ -109,6 +110,15 @@ export const MESSAGE_IDS = {
 
 export const EXECUTION_ID = 'execution-checkout-latency';
 
+export const CHECKOUT_MENTIONS: ManualReferenceDTO[] = [
+	{
+		kind: 'dashboard',
+		resourceId: 'dashboard-checkout-slos',
+		resourceName: 'Checkout SLOs',
+	},
+	{ kind: 'service', resourceId: 'checkout' },
+];
+
 // ---------------------------------------------------------------------------
 // Assistant prose
 // ---------------------------------------------------------------------------
@@ -164,7 +174,16 @@ const proseFor = (parts: readonly ThreadPart[]): string =>
 // union the renderer narrows to and cast once on the way into the payload.
 // ---------------------------------------------------------------------------
 
-const asBlocks = (blocks: MessageBlock[]): MessageSummaryDTO['blocks'] =>
+type SavedBlock =
+	| MessageBlock
+	| {
+			type: 'steering';
+			inputId: string;
+			content: string;
+			mentions: ManualReferenceDTO[];
+	  };
+
+const asBlocks = (blocks: SavedBlock[]): MessageSummaryDTO['blocks'] =>
 	blocks as unknown as MessageSummaryDTO['blocks'];
 
 const activityBlocks = (text: string): MessageBlock[] => [
@@ -375,13 +394,14 @@ const assistant = (
 
 const turnsFor = (parts: readonly ThreadPart[], agent: AgentState): Turn[] => {
 	const prose = proseFor(parts);
-	const blocks: MessageBlock[] = parts.includes('activity')
+	const blocks: SavedBlock[] = parts.includes('activity')
 		? activityBlocks(prose)
 		: [{ type: 'text', content: prose }];
 	if (parts.includes('steering')) {
 		blocks.splice(blocks.length - 1, 0, {
 			type: 'steering',
 			inputId: 'checkout',
+			mentions: CHECKOUT_MENTIONS,
 			content: 'Focus on checkout requests.',
 		});
 	}
@@ -446,6 +466,7 @@ const turnsFor = (parts: readonly ThreadPart[], agent: AgentState): Turn[] => {
 					{
 						type: 'steering',
 						inputId: 'retries',
+						mentions: CHECKOUT_MENTIONS,
 						content: 'Check retries from checkout first.',
 					},
 				]),

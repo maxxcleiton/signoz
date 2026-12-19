@@ -12,6 +12,7 @@ import type {
 import ROUTES from 'constants/routes';
 import { useAIAssistantStore } from 'container/AIAssistant/store/useAIAssistantStore';
 import type { ConversationStreamState } from 'container/AIAssistant/types';
+import { mentionContexts } from 'container/AIAssistant/utils/mentionContexts';
 import { rest, type RequestHandler } from 'msw';
 
 import {
@@ -33,6 +34,7 @@ import {
 	APPROVAL_KINDS,
 	type ApprovalKind,
 	chipsResponse,
+	CHECKOUT_MENTIONS,
 	EXECUTION_ID,
 	executionEvents,
 	newConversation,
@@ -116,19 +118,24 @@ type InputState = (typeof INPUT_STATES)[number];
 
 const ACCEPTED = {
 	inputId: 'accepted',
+	mentions: CHECKOUT_MENTIONS,
 	content: 'Focus on checkout requests.',
 };
 
 // A seeded stream has no open connection to deliver the input_status event.
 const withSteering = (
 	stream: ConversationStreamState,
-	{ inputId, content }: Pick<ThreadInput, 'inputId' | 'content'>,
+	{
+		inputId,
+		content,
+		mentions,
+	}: Pick<ThreadInput, 'inputId' | 'content' | 'mentions'>,
 	at = stream.streamingEvents.length,
 ): ConversationStreamState => ({
 	...stream,
 	streamingEvents: [
 		...stream.streamingEvents.slice(0, at),
-		{ kind: 'steering', inputId, content },
+		{ kind: 'steering', inputId, content, contexts: mentionContexts(mentions) },
 		...stream.streamingEvents.slice(at),
 	],
 });
@@ -157,6 +164,8 @@ const inputHandlers = (
 			mode: status === 'queued' || status === 'held' ? 'queue' : 'steer',
 			status,
 			content: messages[status],
+			...(status === 'accepted' && { mentions: ACCEPTED.mentions }),
+			...(status === 'ignored' && { mentions: [CHECKOUT_MENTIONS[1]] }),
 			revision: 1,
 		});
 	});
@@ -173,13 +182,20 @@ const inputHandlers = (
 			}),
 		),
 		...onBothBases('post', collection, async (req, res, ctx) => {
-			const { inputId, executionId, mode, content } =
+			const { inputId, executionId, mode, content, contexts } =
 				await req.json<CreateThreadInput>();
+			const mentions = contexts?.flatMap(
+				({ source, type, resourceId, resourceName }) =>
+					source === 'mention' && resourceId
+						? [{ kind: type, resourceId, resourceName }]
+						: [],
+			);
 			const input: ThreadInput = {
 				inputId,
 				executionId,
 				mode,
 				content,
+				...(mentions?.length && { mentions }),
 				status: mode === 'steer' ? 'accepted' : 'queued',
 				revision: 1,
 			};
@@ -209,7 +225,12 @@ const inputHandlers = (
 			const inputId = String(req.params.inputId);
 			const input = items.get(inputId);
 			items.delete(inputId);
-			return res(ctx.json({ ...input, status: 'canceled' }));
+			return res(
+				ctx.json({
+					...input,
+					status: input?.status === 'accepted' ? 'dismissed' : 'canceled',
+				}),
+			);
 		}),
 		...onBothBases('post', `${item}/send`, (req, res, ctx) => {
 			items.delete(String(req.params.inputId));

@@ -36,6 +36,7 @@ import {
 	MessageBlock,
 	MessageRole,
 } from '../types';
+import { mentionContexts } from '../utils/mentionContexts';
 import {
 	resolveAssistantError,
 	type AssistantErrorResolution,
@@ -424,7 +425,13 @@ async function runStreamingLoop(
 						(item) => item.kind === 'steering' && item.inputId === inputId,
 					)
 				) {
-					stream.streamingEvents.push({ kind: 'steering', inputId, content });
+					const contexts = mentionContexts(event.input.mentions);
+					stream.streamingEvents.push({
+						kind: 'steering',
+						inputId,
+						content,
+						...(contexts && { contexts }),
+					});
 				}
 			});
 		} else if (event.type === 'status') {
@@ -597,7 +604,8 @@ function streamEventsToBlocks(
 				return { type: 'thinking', content: e.content };
 			}
 			if (e.kind === 'steering') {
-				return { type: 'steering', inputId: e.inputId, content: e.content };
+				const { kind, ...correction } = e;
+				return { type: kind, ...correction };
 			}
 			if (e.kind === 'tool') {
 				return {
@@ -858,7 +866,13 @@ function toBlocks(
 				typeof b.inputId === 'string' &&
 				typeof b.content === 'string'
 			) {
-				return { type: 'steering', inputId: b.inputId, content: b.content };
+				const contexts = mentionContexts(b.mentions);
+				return {
+					type: 'steering',
+					inputId: b.inputId,
+					content: b.content,
+					...(contexts && { contexts }),
+				};
 			}
 			if (b.type === 'tool_call' && typeof b.toolName === 'string') {
 				return {

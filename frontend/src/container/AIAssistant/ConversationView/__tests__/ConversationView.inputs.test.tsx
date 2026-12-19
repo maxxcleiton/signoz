@@ -1,10 +1,12 @@
 import type { MessageContext } from 'api/ai-assistant/chat';
 import type { ThreadInput } from 'api/ai-assistant/threadInputs.types';
+import type { DashboardtypesListedDashboardForUserV2DTO } from 'api/generated/services/sigNoz.schemas';
 import MessageBubble from 'container/AIAssistant/components/MessageBubble';
 import { useThreadInputs } from 'container/AIAssistant/hooks/useThreadInputs';
 import { useAIAssistantStore } from 'container/AIAssistant/store/useAIAssistantStore';
 import type { ConversationStreamState } from 'container/AIAssistant/types';
 import { VariantContext } from 'container/AIAssistant/VariantContext';
+import { rest, server } from 'mocks-server/server';
 import { holdResponse } from 'tests/holdResponse';
 import {
 	act,
@@ -13,6 +15,7 @@ import {
 	screen,
 	userEvent,
 	waitFor,
+	within,
 } from 'tests/test-utils';
 
 import ConversationView from '../ConversationView';
@@ -148,6 +151,52 @@ describe('Composer during a reply', () => {
 		await waitFor(() => expect(draft).toHaveValue(''));
 		expect(sendMessage).not.toHaveBeenCalled();
 		expect(cancelStream).not.toHaveBeenCalled();
+	});
+
+	it('steers with the selected dashboard and keeps it if the save fails', async () => {
+		const dashboard: Pick<
+			DashboardtypesListedDashboardForUserV2DTO,
+			'id' | 'spec'
+		> = {
+			id: 'payments',
+			spec: { display: { name: 'Payments' } },
+		};
+		server.use(
+			rest.get('http://localhost/api/v2/users/me/dashboards', (_, res, ctx) =>
+				res(ctx.json({ status: 'success', data: { dashboards: [dashboard] } })),
+			),
+		);
+		submit.mockResolvedValueOnce(false);
+		const user = renderComposer({}, 'panel');
+		const draft = screen.getByTestId('ai-chat-input-textarea');
+		await user.type(draft, 'Compare');
+		await user.click(screen.getByTestId('ai-chat-input-add-context'));
+		await user.click(
+			await screen.findByTestId('ai-context-option-Dashboards-payments'),
+		);
+		await user.keyboard('{Escape}');
+		await user.click(screen.getByTestId('ai-chat-input-stop'));
+		await user.click(await screen.findByTestId('ai-chat-input-steer'));
+
+		const selected: MessageContext = {
+			source: 'mention',
+			type: 'dashboard',
+			resourceId: 'payments',
+			resourceName: 'Payments',
+		};
+		expect(submit).toHaveBeenCalledWith('steer', 'Compare', [selected]);
+		expect(draft).toHaveValue('Compare');
+		await user.click(draft);
+		await user.keyboard('{Enter}');
+		expect(submit).toHaveBeenLastCalledWith('queue', 'Compare', [
+			mockPageContext,
+			selected,
+		]);
+		await waitFor(() => expect(draft).toHaveValue(''));
+		expect(screen.getByTestId('ai-context-pill')).not.toHaveAttribute(
+			'title',
+			'Dashboard: Payments',
+		);
 	});
 
 	it('can interrupt with an empty draft while message actions are disabled', async () => {
@@ -356,10 +405,21 @@ describe('Follow-ups', () => {
 			inputId: 'late',
 			status: 'ignored',
 			content: 'Only look at errors',
+			mentions: [
+				{
+					kind: 'dashboard',
+					resourceId: 'checkouts',
+					resourceName: 'Checkout rates',
+				},
+			],
 		};
 		const user = renderComposer({ items: [received, missed] }, 'modal');
 		const inputs = screen.getByTestId('ai-thread-inputs');
-		expect(inputs).toHaveTextContent('IgnoredOnly look at errors');
+		expect(inputs).toHaveTextContent(/Ignored.*Only look at errors/);
+		expect(within(inputs).getByTestId('ai-context-pill')).toHaveAttribute(
+			'title',
+			'Dashboard: Checkout rates',
+		);
 		expect(inputs).not.toHaveTextContent(received.content);
 		expect(screen.queryByTestId('ai-input-remove-received')).toBeNull();
 		await user.click(screen.getByTestId('ai-input-send-late'));

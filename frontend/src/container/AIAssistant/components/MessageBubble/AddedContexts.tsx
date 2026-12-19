@@ -1,5 +1,6 @@
 import cx from 'classnames';
 import { Package } from '@signozhq/icons';
+import { Typography } from '@signozhq/ui/typography';
 
 import { MessageContext } from 'api/ai-assistant/chat';
 
@@ -14,11 +15,13 @@ import styles from './AddedContexts.module.scss';
 
 interface AddedContextsProps {
 	contexts: MessageContext[];
+	placement?: 'message' | 'steering' | 'pending';
 }
 
-/** The resources a message was sent with, by @-pick; the page it came from is left out. */
+/** Explicit @-picks stay with the message. The page it came from is left out. */
 export default function AddedContexts({
 	contexts,
+	placement = 'message',
 }: AddedContextsProps): JSX.Element | null {
 	const variant = useVariant();
 	const picked = contexts.filter((ctx) => ctx.source === 'mention');
@@ -29,6 +32,9 @@ export default function AddedContexts({
 	return (
 		<div
 			className={cx(styles.addedContexts, {
+				[styles.message]: placement === 'message',
+				[styles.steering]: placement === 'steering',
+				[styles.pending]: placement === 'pending',
 				[styles.compact]: variant === 'panel',
 			})}
 			data-testid="ai-added-contexts"
@@ -42,7 +48,18 @@ export default function AddedContexts({
 					label={ctx.resourceName ?? ctx.resourceId ?? ''}
 				/>
 			))}
-			<span className={styles.note}>added to context</span>
+			{placement !== 'pending' && (
+				<Typography
+					as="span"
+					variant="label"
+					size="small"
+					weight="medium"
+					color="tertiary"
+					textOverflow="visible"
+				>
+					added to context
+				</Typography>
+			)}
 		</div>
 	);
 }

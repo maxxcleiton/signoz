@@ -243,6 +243,42 @@ it('recognizes a saved input even if the acknowledgement failed', async () => {
 	expect(result.current.error).toBeNull();
 });
 
+it('reuses steering IDs only when the explicit selection is unchanged', async () => {
+	openChat();
+	const page: chat.MessageContext = {
+		source: 'auto',
+		type: 'dashboard',
+		resourceId: 'overview',
+	};
+	const service: chat.MessageContext = {
+		source: 'mention',
+		type: 'service',
+		resourceId: 'checkout',
+	};
+	const other = { ...service, resourceId: 'orders' };
+	const requests: CreateThreadInput[] = [];
+	server.use(
+		rest.get(inputs, (_, res, ctx) =>
+			res(ctx.json({ items: [], activeExecutionId: 'run' })),
+		),
+		rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
+			requests.push(req.body);
+			return res(ctx.status(503), ctx.json({}));
+		}),
+	);
+	const { result } = renderInputs();
+	await waitFor(() => expect(result.current.canSubmit).toBe(true));
+	await act(async () => {
+		await result.current.submit('steer', queued.content, [page, service]);
+		await result.current.submit('steer', queued.content, [service]);
+		await result.current.submit('steer', queued.content, [other]);
+	});
+	expect(requests[1]).toStrictEqual(requests[0]);
+	expect(requests[2].inputId).not.toBe(requests[0].inputId);
+	expect(requests[0].contexts).toStrictEqual([service]);
+	expect(requests[2].contexts).toStrictEqual([other]);
+});
+
 it('reuses a submission id after a lost response but not after a successful save', async () => {
 	openChat();
 	const ids: string[] = [];

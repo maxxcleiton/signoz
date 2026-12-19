@@ -1,11 +1,13 @@
 import type { SteeringBlock } from '../../types';
 
+import AddedContexts from './AddedContexts';
 import styles from './MessageBubble.module.scss';
 
 export default function SteeringMessage({
 	inputId,
 	content,
-}: Pick<SteeringBlock, 'inputId' | 'content'>): JSX.Element {
+	contexts,
+}: Omit<SteeringBlock, 'type'>): JSX.Element {
 	return (
 		<div
 			className={styles.steering}
@@ -14,6 +16,7 @@ export default function SteeringMessage({
 			aria-label="Your message, received by Noz"
 		>
 			<p className={styles.text}>{content}</p>
+			{contexts && <AddedContexts contexts={contexts} placement="steering" />}
 		</div>
 	);
 }

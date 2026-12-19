@@ -3,7 +3,7 @@
  * Do not hand-edit: regenerate instead.
  */
 
-import { expect, screen, userEvent, waitFor } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 
 import { showsRunningThread } from '../AIAssistantPage.stories.mocks';
 import { pickContexts, typeDraft } from './aiAssistant.play';
@@ -37,15 +37,33 @@ const withInterruptMenu =
 			await expect(interrupt).not.toHaveAttribute('aria-disabled', 'true');
 			const steer = screen.getByTestId('ai-chat-input-steer');
 			await expect(steer).toBeVisible();
-			if (attachContext) {
-				await expect(steer).toHaveAttribute('aria-disabled', 'true');
-			} else {
-				await expect(steer).not.toHaveAttribute('aria-disabled', 'true');
-			}
+			await expect(steer).not.toHaveAttribute('aria-disabled', 'true');
 		}, untilLoaded);
 	};
 
 export const openInterruptMenu = withInterruptMenu(typeDraft);
 export const openMenuWithContext = withInterruptMenu(typeDraft, true);
+
+export const steerWithContext: Play = async (context) => {
+	await openMenuWithContext(context);
+	if (!showsRunningThread(context.args)) {
+		return;
+	}
+	const selected = screen
+		.getAllByTestId('ai-context-pill-remove')
+		.map((remove) =>
+			remove.closest('[data-testid="ai-context-pill"]')?.getAttribute('title'),
+		);
+	await userEvent.click(screen.getByTestId('ai-chat-input-steer'));
+	await waitFor(async () => {
+		const notes = screen.getAllByTestId(/^ai-steering-/);
+		const picks = within(notes[notes.length - 1]).getAllByTestId(
+			'ai-context-pill',
+		);
+		await expect(picks.map((pill) => pill.title)).toEqual(selected);
+		await expect(screen.getByTestId('ai-chat-input-textarea')).toHaveValue('');
+	}, untilLoaded);
+};
+
 export const openModalInterruptMenu = withInterruptMenu(typeModalDraft);
 export const openPanelInterruptMenu = withInterruptMenu(typePanelDraft);

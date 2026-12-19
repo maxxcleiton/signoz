@@ -481,19 +481,17 @@ export default function ChatInput({
 			const userContexts = selectedContexts
 				.map(toMessageContext)
 				.filter((context): context is MessageContext => context !== null);
-			const contexts = [...(autoContexts ?? []), ...userContexts];
+			const contexts =
+				mode === 'steer'
+					? userContexts
+					: [...(autoContexts ?? []), ...userContexts];
 			const messageContexts = contexts.length > 0 ? contexts : undefined;
 
 			if (isStreaming) {
-				if (
-					cannotSubmit ||
-					!onSubmitInput ||
-					(mode === 'steer' && selectedContexts.length > 0)
-				) {
+				if (cannotSubmit || !onSubmitInput) {
 					return;
 				}
-				const queuedContexts = mode === 'queue' ? messageContexts : undefined;
-				if (!(await onSubmitInput(mode, payload, queuedContexts))) {
+				if (!(await onSubmitInput(mode, payload, messageContexts))) {
 					return;
 				}
 			} else {
@@ -978,7 +976,6 @@ export default function ChatInput({
 
 					{isStreaming && onCancel && (
 						<InterruptMenu
-							hasContext={selectedContexts.length > 0}
 							disabledReason={cannotSubmit ? followUpHint : undefined}
 							onSubmit={handleSend}
 							onInterrupt={onCancel}

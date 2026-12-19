@@ -7,6 +7,8 @@ import { Typography } from '@signozhq/ui/typography';
 import type { ThreadInput } from 'api/ai-assistant/threadInputs.types';
 
 import type { useThreadInputs } from '../../hooks/useThreadInputs';
+import { mentionContexts } from '../../utils/mentionContexts';
+import AddedContexts from '../MessageBubble/AddedContexts';
 
 import styles from './ThreadInputs.module.scss';
 
@@ -14,21 +16,15 @@ interface ThreadInputRowProps {
 	input: ThreadInput;
 	inputs: ReturnType<typeof useThreadInputs>;
 	canSend: boolean;
+	statusLabel: string;
 }
-
-const statusLabels = {
-	queued: 'Queued',
-	sending: 'Sending…',
-	ignored: 'Ignored',
-	failed: 'Failed',
-	held: 'On hold',
-};
 
 export default function ThreadInputRow({
 	input,
 	inputs: { isSaving, edit, remove, send },
 	canSend,
-}: ThreadInputRowProps): JSX.Element | null {
+	statusLabel,
+}: ThreadInputRowProps): JSX.Element {
 	// Keep the revision the user began editing so a refresh cannot mask a conflict.
 	const [draft, setDraft] = useState<{
 		input: ThreadInput;
@@ -44,15 +40,13 @@ export default function ThreadInputRow({
 	};
 
 	const { inputId, mode, status, content } = input;
-	if (status === 'started' || status === 'canceled' || status === 'accepted') {
-		return null;
-	}
+	const contexts = mentionContexts(input.mentions);
 	const unsent =
 		status === 'held' || status === 'failed' || status === 'ignored';
 	const editable = status === 'queued' || unsent;
 	const steering =
 		mode === 'steer' && (status === 'sending' || status === 'queued');
-	const label = steering ? 'Steering…' : statusLabels[status];
+	const label = steering ? 'Steering…' : statusLabel;
 	return (
 		<li className={styles.row}>
 			<output className={styles.status}>
@@ -185,6 +179,7 @@ export default function ThreadInputRow({
 					)}
 				</>
 			)}
+			{contexts && <AddedContexts contexts={contexts} placement="pending" />}
 		</li>
 	);
 }

@@ -8,7 +8,7 @@ import { RotateCw, TriangleAlert } from '@signozhq/icons';
 import { RetryActionDTO } from '@signozhq/noz-client';
 
 import { useVariant } from '../../VariantContext';
-import { Message, MessageBlock } from '../../types';
+import { Message, MessageBlock, SteeringBlock } from '../../types';
 import ActionsSection from '../ActionsSection';
 import ActivityGroup, { ActivityItem } from '../ActivityGroup';
 import { RichCodeBlock } from '../blocks';
@@ -51,7 +51,7 @@ const MD_COMPONENTS = {
 
 type RenderGroup =
 	| { kind: 'text'; id: string; content: string }
-	| { kind: 'steering'; id: string; content: string }
+	| { kind: 'steering'; block: SteeringBlock }
 	| { kind: 'activity'; id: string; items: ActivityItem[] };
 
 /**
@@ -67,11 +67,7 @@ function groupBlocks(blocks: MessageBlock[]): RenderGroup[] {
 			return;
 		}
 		if (block.type === 'steering') {
-			groups.push({
-				kind: 'steering',
-				id: block.inputId,
-				content: block.content,
-			});
+			groups.push({ kind: 'steering', block });
 			return;
 		}
 		const item: ActivityItem =
@@ -102,9 +98,7 @@ function groupBlocks(blocks: MessageBlock[]): RenderGroup[] {
 
 function renderGroup(group: RenderGroup): JSX.Element {
 	if (group.kind === 'steering') {
-		return (
-			<SteeringMessage key={group.id} inputId={group.id} content={group.content} />
-		);
+		return <SteeringMessage key={group.block.inputId} {...group.block} />;
 	}
 	if (group.kind === 'text') {
 		return (

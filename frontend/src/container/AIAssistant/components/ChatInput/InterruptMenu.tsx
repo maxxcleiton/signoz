@@ -5,14 +5,12 @@ import { Typography } from '@signozhq/ui/typography';
 import type { ThreadInputMode } from 'api/ai-assistant/threadInputs.types';
 
 interface InterruptMenuProps {
-	hasContext: boolean;
 	disabledReason?: string;
 	onSubmit: (mode: ThreadInputMode) => Promise<void>;
 	onInterrupt: () => void;
 }
 
 export default function InterruptMenu({
-	hasContext,
 	disabledReason,
 	onSubmit,
 	onInterrupt,
@@ -24,10 +22,8 @@ export default function InterruptMenu({
 			label: 'Steer with message',
 			testId: 'ai-chat-input-steer',
 			prefix: <LassoSelect size={16} />,
-			disabled: hasContext || disabledReason !== undefined,
-			disabledTooltip: hasContext
-				? 'Steer accepts text only. Remove context or queue this message.'
-				: disabledReason,
+			disabled: disabledReason !== undefined,
+			disabledTooltip: disabledReason,
 			onClick: (): void => void onSubmit('steer'),
 		},
 		{

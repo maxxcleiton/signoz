@@ -70,7 +70,9 @@ const correction = {
 	content: 'Check only checkout.',
 };
 
-function acceptedCorrection(executionId: string): SSEEvent {
+function acceptedCorrection(
+	executionId: string,
+): Extract<SSEEvent, { type: 'input_status' }> {
 	return {
 		type: 'input_status',
 		eventId: 2,
@@ -377,6 +379,54 @@ describe('useAIAssistantStore — message contexts', () => {
 		});
 	});
 
+	it('keeps a selected dashboard on a live and saved correction after dismissing its receipt', async () => {
+		const accepted = acceptedCorrection('exec-1');
+		accepted.input.mentions = [
+			{
+				kind: 'dashboard',
+				resourceId: 'dash-1',
+				resourceName: 'Checkout latency',
+			},
+		];
+		const dismissed = holdResponse();
+		const finish = holdResponse();
+		chat.createThread.mockResolvedValue('thread-1');
+		chat.sendMessage.mockResolvedValue('exec-1');
+		chat.streamEvents.mockReturnValueOnce(
+			(async function* events(): AsyncGenerator<SSEEvent> {
+				yield accepted;
+				yield {
+					...accepted,
+					eventId: 3,
+					input: { ...accepted.input, status: 'dismissed', revision: 4 },
+				};
+				dismissed.release();
+				await finish.held;
+			})(),
+		);
+
+		useAIAssistantStore.getState().startNewConversation();
+		const sending = useAIAssistantStore
+			.getState()
+			.sendMessage('Why is checkout slow?');
+		await dismissed.held;
+		const { streamingEvents } =
+			useAIAssistantStore.getState().streams['thread-1'];
+		finish.release();
+		await sending;
+
+		expect(streamingEvents).toMatchObject([
+			{
+				kind: 'steering',
+				inputId: correction.inputId,
+				contexts: [pickedDashboard],
+			},
+		]);
+		expect(lastMessage('thread-1').blocks).toStrictEqual([
+			{ ...correction, contexts: [pickedDashboard] },
+		]);
+	});
+
 	it('keeps the contexts a question was sent with', async () => {
 		chat.createThread.mockResolvedValue('thread-1');
 		chat.sendMessage.mockResolvedValue('exec-1');
@@ -632,7 +682,15 @@ describe('useAIAssistantStore — loading threads', () => {
 					messageId: 'stopped',
 					executionId: 'old',
 					content: null,
-					blocks: [earlier],
+					blocks: [
+						{
+							...earlier,
+							mentions: [
+								{ kind: 'service', resourceId: 'checkout' },
+								{ kind: 'alert', resourceId: null },
+							],
+						},
+					],
 				},
 				{
 					...saved,
@@ -662,7 +720,17 @@ describe('useAIAssistantStore — loading threads', () => {
 		expect(
 			useAIAssistantStore.getState().conversations.chat.messages,
 		).toMatchObject([
-			{ id: 'stopped', blocks: [earlier] },
+			{
+				id: 'stopped',
+				blocks: [
+					{
+						...earlier,
+						contexts: [
+							{ source: 'mention', type: 'service', resourceId: 'checkout' },
+						],
+					},
+				],
+			},
 			{ id: 'current', blocks: [correction, { type: 'text', content: 'Ready' }] },
 		]);
 	});

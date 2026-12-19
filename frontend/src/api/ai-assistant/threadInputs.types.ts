@@ -1,3 +1,5 @@
+import type { ManualReferenceDTO } from '@signozhq/noz-client';
+
 import type { MessageContext } from './messageContext.types';
 
 // The released noz-client predates the thread input endpoints.
@@ -6,6 +8,7 @@ export type ThreadInputStatus =
 	| 'queued'
 	| 'sending'
 	| 'accepted'
+	| 'dismissed'
 	| 'ignored'
 	| 'failed'
 	| 'held'
@@ -18,6 +21,7 @@ export interface ThreadInput {
 	mode: ThreadInputMode;
 	status: ThreadInputStatus;
 	content: string;
+	mentions?: ManualReferenceDTO[];
 	revision: number;
 }
 

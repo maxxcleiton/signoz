@@ -42,7 +42,7 @@ const MD_COMPONENTS = {
 };
 
 type RenderGroup =
-	| { kind: 'steering'; id: string; content: string }
+	| Extract<StreamingEventItem, { kind: 'steering' }>
 	| { kind: 'text'; id: string; content: string }
 	| {
 			kind: 'activity';
@@ -68,7 +68,7 @@ function groupStreamingEvents(events: StreamingEventItem[]): RenderGroup[] {
 	const groups: RenderGroup[] = [];
 	events.forEach((event, i) => {
 		if (event.kind === 'steering') {
-			groups.push({ kind: 'steering', id: event.inputId, content: event.content });
+			groups.push(event);
 			return;
 		}
 		if (event.kind === 'text') {
@@ -173,13 +173,7 @@ export default function StreamingMessage({
 				    active and not blocked on the user. */}
 					{groups.map((group) => {
 						if (group.kind === 'steering') {
-							return (
-								<SteeringMessage
-									key={group.id}
-									inputId={group.id}
-									content={group.content}
-								/>
-							);
+							return <SteeringMessage key={group.inputId} {...group} />;
 						}
 						if (group.kind === 'text') {
 							return (

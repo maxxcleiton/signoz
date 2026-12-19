@@ -240,11 +240,15 @@ export function useThreadInputs(
 			) {
 				return false;
 			}
+			const attached =
+				mode === 'steer'
+					? contexts?.filter((context) => context.source === 'mention')
+					: contexts;
 			const input = {
 				executionId,
 				mode,
 				content: content.trim(),
-				...(mode === 'queue' && contexts?.length ? { contexts } : {}),
+				...(attached?.length ? { contexts: attached } : {}),
 			};
 			// The server may have saved the draft even if its response never arrived.
 			const retry = previous.current;

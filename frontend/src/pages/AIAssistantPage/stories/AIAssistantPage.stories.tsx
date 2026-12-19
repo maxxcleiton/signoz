@@ -35,6 +35,7 @@ import {
 import {
 	openInterruptMenu,
 	openMenuWithContext,
+	steerWithContext,
 } from './__story_mockdata__/aiAssistantInterruptMenu.play';
 
 const pageStory = storyMocks(aiAssistantMocks, { layout: 'app' });
@@ -128,10 +129,16 @@ export const InterruptMenu: Story = {
 	play: openInterruptMenu,
 };
 
-/** Only the queue accepts a draft with attached context. */
+/** Both steering and queueing accept the selected dashboard and service. */
 export const InterruptMenuWithContext: Story = {
 	args: { agent: 'streaming', contents: BRIEF },
 	play: openMenuWithContext,
+};
+
+/** The reply shows both selections next to the correction Noz received. */
+export const SteeringWithContext: Story = {
+	args: { agent: 'streaming', contents: BRIEF },
+	play: steerWithContext,
 };
 
 /** A queued question open for editing while Noz continues to reply. */

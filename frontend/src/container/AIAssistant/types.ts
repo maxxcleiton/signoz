@@ -54,6 +54,7 @@ export interface SteeringBlock {
 	type: 'steering';
 	inputId: string;
 	content: string;
+	contexts?: MessageContext[];
 }
 
 export interface ToolCallBlock {
@@ -175,7 +176,7 @@ export interface StreamingToolCall {
  * them chronologically rather than grouping all tools above all text.
  */
 export type StreamingEventItem =
-	| { kind: 'steering'; inputId: string; content: string }
+	| ({ kind: 'steering' } & Omit<SteeringBlock, 'type'>)
 	| { kind: 'text'; content: string }
 	| { kind: 'thinking'; content: string }
 	| { kind: 'tool'; toolCall: StreamingToolCall };
