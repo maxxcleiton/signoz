@@ -1168,7 +1168,8 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					replayUnavailable || stream?.streamingStatus === 'stopping'
 						? stream?.executionId
 						: undefined;
-				const trackLoading = !background || !recoveringId;
+				// Refreshing a live reply must not block or clear the next queued turn's load.
+				const trackLoading = !stream?.isStreaming;
 				if (
 					background &&
 					(!get().conversations[threadId]?.threadId ||
@@ -1179,14 +1180,14 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 				) {
 					return;
 				}
-				if (trackLoading) {
-					set((s) => {
+				set((s) => {
+					if (trackLoading) {
 						setThreadLoading(s, threadId, true);
-						if (!background) {
-							s.activeConversationId = threadId;
-						}
-					});
-				}
+					}
+					if (!background) {
+						s.activeConversationId = threadId;
+					}
+				});
 				try {
 					const detail = await getThreadDetail(threadId);
 					const current = get().conversations[threadId];

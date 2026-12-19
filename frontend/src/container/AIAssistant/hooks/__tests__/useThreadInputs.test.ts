@@ -52,6 +52,7 @@ function openChat(running = true): void {
 
 function renderInputs(): {
 	result: { current: ReturnType<typeof useThreadInputs> };
+	unmount: () => void;
 } {
 	return renderHook(() => useThreadInputs('chat'), {
 		wrapper: MockQueryClientProvider,
@@ -451,7 +452,9 @@ it('reconciles a stop in another chat before a stale history request returns', a
 		history.release();
 		await loading;
 	}
-	expect(useAIAssistantStore.getState().streams.chat).toBeUndefined();
+	expect(
+		useAIAssistantStore.getState().conversations.chat.messages,
+	).toStrictEqual([]);
 });
 
 it('refreshes an edit conflict without overwriting a newer revision', async () => {
@@ -754,8 +757,10 @@ it('rejoins a missed handoff and releases the composer when the new run fails', 
 	expect(useAIAssistantStore.getState().streams.chat).toBeUndefined();
 });
 
-it('reconciles a steering status and follows a queued turn without switching back to its chat', async () => {
+it('keeps following a queued turn when another history load spans the handoff', async () => {
 	openChat(false);
+	const requested = holdResponse();
+	const history = holdResponse();
 	const incoming = holdResponse();
 	const finished = holdResponse();
 	const item: ThreadInput = { ...queued, mode: 'steer', status: 'sending' };
@@ -764,18 +769,23 @@ it('reconciles a steering status and follows a queued turn without switching bac
 		rest.get(inputs, (_, res, ctx) =>
 			res(ctx.json({ items: [item], activeExecutionId: run })),
 		),
-		rest.get(thread, (_, res, ctx) =>
-			res(
+		rest.get(thread, async (_, res, ctx) => {
+			const activeExecutionId = run;
+			if (activeExecutionId === 'run' && item.status === 'accepted') {
+				requested.release();
+				await history.held;
+			}
+			return res(
 				ctx.json({
 					threadId: 'chat',
-					activeExecutionId: run,
+					activeExecutionId,
 					messages:
-						run === 'next'
+						activeExecutionId === 'next'
 							? [{ messageId: 'queued', role: 'user', content: 'Compare' }]
 							: [],
 				}),
-			),
-		),
+			);
+		}),
 	);
 	jest
 		.spyOn(chat, 'streamEvents')
@@ -808,17 +818,21 @@ it('reconciles a steering status and follows a queued turn without switching bac
 				}
 			},
 		);
-	const opening = useAIAssistantStore.getState().loadThread('chat');
-	const { result } = renderInputs();
+	const store = useAIAssistantStore.getState();
+	const opening = store.loadThread('chat');
+	const { result, unmount } = renderInputs();
 	await waitFor(() => expect(result.current.canSubmit).toBe(true));
 	await act(async () => incoming.release());
 	await waitFor(() => expect(result.current.items[0].status).toBe('accepted'));
 
-	await act(async () => {
-		useAIAssistantStore.getState().setActiveConversation('other');
-		finished.release();
-		await opening;
-	});
+	unmount();
+	const refresh = store.loadThread('chat');
+	await requested.held;
+	store.setActiveConversation('other');
+	finished.release();
+	await opening;
+	history.release();
+	await refresh;
 
 	await waitFor(() => {
 		const { messages } = useAIAssistantStore.getState().conversations.chat;
