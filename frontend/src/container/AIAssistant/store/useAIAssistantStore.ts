@@ -1124,7 +1124,9 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 							const conv = s.conversations[id];
 							if (conv?.threadId && conv.messages.length === 0) {
 								activeThreadIdToLoad = conv.threadId;
-								setThreadLoading(s, conv.threadId, true);
+								if (!s.streams[id]?.isStreaming) {
+									setThreadLoading(s, conv.threadId, true);
+								}
 							}
 						}
 					});
@@ -1168,8 +1170,8 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					replayUnavailable || stream?.streamingStatus === 'stopping'
 						? stream?.executionId
 						: undefined;
-				// Refreshing a live reply must not block or clear the next queued turn's load.
-				const trackLoading = !stream?.isStreaming;
+				// Refreshing a live or paused reply must not block the next queued turn.
+				const trackLoading = !stream;
 				if (
 					background &&
 					(!get().conversations[threadId]?.threadId ||
