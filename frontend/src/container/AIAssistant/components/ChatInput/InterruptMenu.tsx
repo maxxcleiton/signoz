@@ -71,6 +71,7 @@ export default function InterruptMenu({
 	return (
 		<Dropdown
 			items={items}
+			aria-label="Interrupt or send a message"
 			nativeButton
 			align="end"
 			side="top"

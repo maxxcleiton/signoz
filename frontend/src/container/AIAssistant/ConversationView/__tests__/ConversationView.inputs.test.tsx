@@ -125,7 +125,7 @@ describe('Composer during a reply', () => {
 		await user.type(draft, 'Check logs');
 		await user.click(screen.getByTestId('ai-chat-input-stop'));
 		const steer = await screen.findByTestId('ai-chat-input-steer');
-		expect(steer).toHaveAttribute('aria-disabled', 'true');
+		expect(steer).not.toHaveAttribute('aria-disabled', 'true');
 		await user.keyboard('{Escape}');
 		expect(submit).not.toHaveBeenCalled();
 		expect(draft).toHaveValue('Check logs');
@@ -138,8 +138,8 @@ describe('Composer during a reply', () => {
 		expect(cancelStream).not.toHaveBeenCalled();
 	});
 
-	it('steers from the interrupt menu without stopping the reply', async () => {
-		const user = renderComposer();
+	it('steers with text only when the modal has automatic page context', async () => {
+		const user = renderComposer({}, 'modal');
 		const draft = screen.getByTestId('ai-chat-input-textarea');
 		await user.type(draft, 'Use UTC');
 		expect(screen.queryByTestId('ai-chat-input-steer')).not.toBeInTheDocument();
@@ -191,6 +191,40 @@ describe('Composer during a reply', () => {
 			expect(sendMessage).not.toHaveBeenCalled();
 		},
 	);
+
+	it('keeps focus and accepts typing without sending across a queue handoff', async () => {
+		useAIAssistantStore.setState({
+			conversations: {
+				chat: {
+					id: 'chat',
+					threadId: 'thread',
+					messages: [
+						{ id: 'ask', role: 'user', content: 'Check logs', createdAt: 1 },
+					],
+					createdAt: 1,
+				},
+			},
+		});
+		const user = renderComposer();
+		const draft = screen.getByTestId('ai-chat-input-textarea');
+		await user.type(draft, 'Check ');
+		act(() => {
+			useAIAssistantStore.setState({ streams: {}, loadingThreadIds: ['chat'] });
+		});
+		expect(draft).toBeEnabled();
+		expect(draft).toHaveFocus();
+		await user.keyboard('traces{Enter}');
+		expect(sendMessage).not.toHaveBeenCalled();
+		expect(submit).not.toHaveBeenCalled();
+		act(() => {
+			useAIAssistantStore.setState({
+				streams: { chat: { ...stream, executionId: 'next' } },
+				loadingThreadIds: [],
+			});
+		});
+		expect(draft).toHaveValue('Check traces');
+		expect(draft).toHaveFocus();
+	});
 
 	it('keeps newer text typed while a queue request is pending', async () => {
 		const { held, release } = holdResponse();

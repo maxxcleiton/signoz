@@ -141,32 +141,68 @@ it('accepts follow-ups if an idle queue read overlaps the start of a reply', asy
 	await waitFor(() => expect(result.current.canSubmit).toBe(true));
 });
 
-it('queues a suggested action without replacing the current reply', async () => {
+it('queues a suggested action with the current page context without replacing the reply', async () => {
 	openChat();
-	const items: ThreadInput[] = [];
+	const contexts: chat.MessageContext[] = [
+		{ source: 'auto', type: 'dashboard', resourceId: 'checkout' },
+	];
+	const requests: CreateThreadInput[] = [];
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
-			res(ctx.json({ items, activeExecutionId: 'run', steeringEnabled: false })),
+			res(
+				ctx.json({ items: [], activeExecutionId: 'run', steeringEnabled: false }),
+			),
 		),
 		rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
-			items.push({ ...queued, ...req.body });
-			return res(ctx.json(items[0]));
+			requests.push(req.body);
+			return res(ctx.json({ ...queued, inputId: req.body.inputId }));
 		}),
 	);
-	const { result: composer } = renderInputs();
+	const { result: composer, rerender } = renderHook(
+		(page?: chat.MessageContext[]) => useThreadInputs('chat', false, page),
+		{ wrapper: MockQueryClientProvider },
+	);
 	await waitFor(() => expect(composer.current.canSubmit).toBe(true));
 	const { result } = renderHook(useSendFollowUp);
+	rerender(contexts);
 	await act(async () => {
 		await expect(result.current.sendFollowUp('Check traces')).resolves.toBe(true);
 	});
-	expect(composer.current.items[0]).toMatchObject({
-		content: 'Check traces',
-		mode: 'queue',
-	});
+	expect(requests).toMatchObject([
+		{ content: 'Check traces', mode: 'queue', contexts },
+	]);
 	expect(useAIAssistantStore.getState().streams.chat).toStrictEqual(stream);
 });
 
-it('shows how to free space when the queue is full', async () => {
+it('retries a transient queue read failure during a reply', async () => {
+	jest.useFakeTimers();
+	try {
+		openChat();
+		server.use(
+			rest.get(inputs, (_, res, ctx) => res.once(ctx.status(503))),
+			rest.get(inputs, (_, res, ctx) =>
+				res(
+					ctx.json({
+						items: [queued],
+						activeExecutionId: 'run',
+						steeringEnabled: true,
+					}),
+				),
+			),
+		);
+		const { result } = renderInputs();
+		await waitFor(() => expect(result.current.error).toMatch(/retrying/i));
+		expect(result.current.canSubmit).toBe(false);
+		await act(async () => jest.advanceTimersByTimeAsync(3000));
+		await waitFor(() => expect(result.current.canSubmit).toBe(true));
+		expect(result.current.items).toStrictEqual([queued]);
+		expect(result.current.error).toBeNull();
+	} finally {
+		jest.useRealTimers();
+	}
+});
+
+it('shows how to free space only while the affected run is active', async () => {
 	openChat();
 	server.use(
 		rest.get(inputs, (_, res, ctx) =>
@@ -186,6 +222,8 @@ it('shows how to free space when the queue is full', async () => {
 		);
 	});
 	expect(result.current.error).toMatch(/remove a pending message/i);
+	act(() => openChat(false));
+	await waitFor(() => expect(result.current.error).toBeNull());
 });
 
 it('recognizes a saved input even if the acknowledgement failed', async () => {

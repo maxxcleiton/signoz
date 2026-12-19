@@ -490,11 +490,12 @@ export default function ChatInput({
 				if (
 					cannotSubmit ||
 					!onSubmitInput ||
-					(mode === 'steer' && (!canSteer || hasContext))
+					(mode === 'steer' && (!canSteer || selectedContexts.length > 0))
 				) {
 					return;
 				}
-				if (!(await onSubmitInput(mode, payload, messageContexts))) {
+				const queuedContexts = mode === 'queue' ? messageContexts : undefined;
+				if (!(await onSubmitInput(mode, payload, queuedContexts))) {
 					return;
 				}
 			} else {
@@ -530,7 +531,6 @@ export default function ChatInput({
 			cannotSubmit,
 			onSubmitInput,
 			canSteer,
-			hasContext,
 			selectedContexts,
 			autoContexts,
 			capText,
@@ -982,7 +982,7 @@ export default function ChatInput({
 					{isStreaming && onCancel && (
 						<InterruptMenu
 							canSteer={canSteer}
-							hasContext={hasContext}
+							hasContext={selectedContexts.length > 0}
 							disabledReason={cannotSubmit ? followUpHint : undefined}
 							onSubmit={handleSend}
 							onInterrupt={onCancel}

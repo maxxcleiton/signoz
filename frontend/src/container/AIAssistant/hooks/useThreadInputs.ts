@@ -58,6 +58,7 @@ function inputError(error: unknown): string {
 export function useThreadInputs(
 	conversationId: string,
 	disabled = false,
+	autoContexts?: MessageContext[],
 ): ThreadInputs {
 	const threadId = useAIAssistantStore(
 		(s) => s.conversations[conversationId]?.threadId,
@@ -87,7 +88,17 @@ export function useThreadInputs(
 	}, [executionId]);
 
 	const enabled = Boolean(threadId) && (!isStreaming || Boolean(executionId));
-	const { data, isSuccess } = useQuery(
+	const shouldRetry = (error: unknown): boolean =>
+		enabled &&
+		isStreaming &&
+		!paused &&
+		isAxiosError(error) &&
+		(!error.response || error.response.status >= 500);
+	const {
+		data,
+		isSuccess,
+		error: readError,
+	} = useQuery(
 		[inputsKey, threadId],
 		({ signal }) => getThreadInputs(threadId ?? '', signal),
 		{
@@ -95,14 +106,16 @@ export function useThreadInputs(
 			cacheTime: 0,
 			retry: false,
 			refetchOnWindowFocus: true,
-			refetchInterval: (response) =>
-				!paused &&
-				response?.items.some(
+			refetchInterval: (response, query) => {
+				const settling = response?.items.some(
 					(item) =>
 						item.status === 'sending' || (!isStreaming && item.status === 'queued'),
-				)
-					? 3000
-					: false,
+				);
+				const needsRefresh = query.state.error
+					? shouldRetry(query.state.error)
+					: !paused && settling;
+				return needsRefresh ? 3000 : false;
+			},
 			onSuccess: ({ activeExecutionId }) => {
 				// The final SSE event may have been missed. Never rejoin the run we just stopped.
 				if (
@@ -150,7 +163,7 @@ export function useThreadInputs(
 		void refresh(threadId);
 	}, [threadId, enabled, executionId, inputEvent, paused, queryClient, refresh]);
 
-	const { mutateAsync, isLoading, variables, error } = useMutation(
+	const { mutateAsync, isLoading, variables, error, reset } = useMutation(
 		async (request: Parameters<typeof updateThreadInput>[0]): Promise<void> => {
 			const { threadId: target, change } = request;
 			try {
@@ -175,6 +188,8 @@ export function useThreadInputs(
 			await refresh(target);
 		},
 	);
+	useEffect(() => reset(), [threadId, executionId, reset]);
+
 	const saving = useRef(new Set<string>());
 	const save = useCallback(
 		async (change: ThreadInputAction): Promise<boolean> => {
@@ -242,12 +257,15 @@ export function useThreadInputs(
 	);
 	const connectComposer = useAIAssistantStore((s) => s.connectComposer);
 	const isSaving = isLoading && variables?.threadId === threadId;
+	const canFollowUp = canSubmit && !disabled && !isSaving;
 	useEffect(() => {
-		if (disabled || !canSubmit || isSaving) {
+		if (!canFollowUp) {
 			return undefined;
 		}
-		return connectComposer(conversationId, (text) => submit('queue', text));
-	}, [disabled, canSubmit, isSaving, connectComposer, conversationId, submit]);
+		return connectComposer(conversationId, (text) =>
+			submit('queue', text, autoContexts),
+		);
+	}, [canFollowUp, connectComposer, conversationId, submit, autoContexts]);
 
 	const edit = useCallback(
 		(input: ThreadInput, content: string) =>
@@ -263,12 +281,17 @@ export function useThreadInputs(
 		[save],
 	);
 
+	const loadError = shouldRetry(readError)
+		? 'Could not load pending messages. Retrying…'
+		: null;
+
 	return {
 		items: data?.items ?? [],
 		canSubmit,
 		canSteer,
 		isSaving,
-		error: error && variables?.threadId === threadId ? inputError(error) : null,
+		error:
+			error && variables?.threadId === threadId ? inputError(error) : loadError,
 		submit,
 		edit,
 		remove,

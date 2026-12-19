@@ -24,7 +24,9 @@ export function useSendFollowUp(): {
 		if (id && s.streams[id]?.pendingClarification) {
 			return 'Answer the pending question first';
 		}
-		return streaming && !submit ? 'Wait for the reply to finish' : null;
+		return id && s.streams[id]?.isStreaming && !s.queueFollowUps[id]
+			? 'Noz can’t queue this message yet'
+			: null;
 	});
 	const sendFollowUp = async (text: string): Promise<boolean> => {
 		if (disabledReason) {

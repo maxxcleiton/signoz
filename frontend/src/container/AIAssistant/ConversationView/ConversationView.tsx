@@ -66,7 +66,6 @@ export default function ConversationView({
 	const sendMessage = useAIAssistantStore((s) => s.sendMessage);
 	const cancelStream = useAIAssistantStore((s) => s.cancelStream);
 	const analyticsCtx = useAIAssistantAnalyticsContext(conversationId);
-	const threadInputs = useThreadInputs(conversationId, isPlayingSnake);
 
 	const hasUnreadReply = useAIAssistantStore((s) =>
 		s.unreadReplyIds.includes(conversationId),
@@ -107,6 +106,11 @@ export default function ConversationView({
 		[allAutoContexts, dismissedAutoKeys],
 	);
 
+	const threadInputs = useThreadInputs(
+		conversationId,
+		isPlayingSnake,
+		autoContexts,
+	);
 	const handleDismissAutoContext = useCallback((key: string): void => {
 		setDismissedAutoKeys((prev) => {
 			const next = new Set(prev);
@@ -162,8 +166,9 @@ export default function ConversationView({
 
 	const messages = conversation?.messages ?? [];
 	const showDisclaimer = messages.length > 0;
-	const inputDisabled = isPlayingSnake || isLoadingThread;
+	const inputDisabled = isPlayingSnake;
 	const sendDisabled =
+		isLoadingThread ||
 		threadInputs.isSaving ||
 		(isStreamingHere && !threadInputs.canSubmit) ||
 		Boolean(pendingApprovalHere) ||
@@ -231,11 +236,7 @@ export default function ConversationView({
 						return;
 					}
 					const contexts = autoContexts.length > 0 ? autoContexts : undefined;
-					if (isStreamingHere) {
-						void threadInputs.submit('queue', text, contexts);
-					} else {
-						handleSend(text, undefined, contexts);
-					}
+					handleSend(text, undefined, contexts);
 				}}
 			/>
 			{showDisclaimer && (
