@@ -1,3 +1,4 @@
+import { ErrorCodeDTO, RetryActionDTO } from '@signozhq/noz-client';
 import { AI_API_PATH, setAIBackendUrl } from 'api/AIAPIInstance';
 import * as chat from 'api/ai-assistant/chat';
 import type {
@@ -522,6 +523,65 @@ it.each(['start', 'stream'])(
 		]);
 	},
 );
+
+it('queues after a replay gap and reconciles the saved reply when the run ends', async () => {
+	openChat(false);
+	let activeExecutionId: string | null = 'run';
+	const requests: CreateThreadInput[] = [];
+	server.use(
+		rest.get(thread, (_, res, ctx) =>
+			res(
+				ctx.json({
+					threadId: 'chat',
+					activeExecutionId,
+					messages: activeExecutionId
+						? []
+						: [{ messageId: 'reply', role: 'assistant', content: 'Saved response' }],
+				}),
+			),
+		),
+		rest.get(inputs, (_, res, ctx) =>
+			res(ctx.json({ items: [], activeExecutionId, steeringEnabled: true })),
+		),
+		rest.post<CreateThreadInput>(inputs, (req, res, ctx) => {
+			requests.push(req.body);
+			activeExecutionId = null;
+			return res(ctx.json({ ...queued, inputId: req.body.inputId }));
+		}),
+	);
+	jest
+		.spyOn(chat, 'streamEvents')
+		.mockImplementation(
+			async function* events(id): AsyncGenerator<chat.SSEEvent> {
+				yield {
+					type: 'error',
+					executionId: id,
+					error: {
+						code: ErrorCodeDTO.replay_unavailable,
+						message: 'Replay unavailable',
+					},
+					retryAction: RetryActionDTO.none,
+				};
+			},
+		);
+	await useAIAssistantStore.getState().loadThread('chat');
+	const { result } = renderInputs();
+	await waitFor(() => expect(result.current.canSubmit).toBe(true));
+
+	await act(async () => {
+		await result.current.submit('queue', queued.content);
+	});
+
+	expect(requests).toMatchObject([
+		{ executionId: 'run', mode: 'queue', content: queued.content },
+	]);
+	await waitFor(() =>
+		expect(
+			useAIAssistantStore.getState().conversations.chat.messages,
+		).toMatchObject([{ content: 'Saved response' }]),
+	);
+	expect(useAIAssistantStore.getState().streams.chat).toBeUndefined();
+});
 
 it('rejoins a missed handoff and releases the composer when the new run fails', async () => {
 	openChat(false);

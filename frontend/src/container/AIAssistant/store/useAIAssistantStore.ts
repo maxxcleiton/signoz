@@ -8,7 +8,7 @@ import type {
 	MessageActionDTO,
 	MessageSummaryDTOBlocksAnyOfItem,
 } from '@signozhq/noz-client';
-import { RetryActionDTO } from '@signozhq/noz-client';
+import { ErrorCodeDTO, RetryActionDTO } from '@signozhq/noz-client';
 
 import {
 	approveExecution,
@@ -114,27 +114,43 @@ function commitBufferedReply(
 		return;
 	}
 
-	// A failed attempt discards model output, but the user's acknowledged corrections remain.
-	const content = outcome === 'failed' ? '' : stream.streamingContent;
-	const events =
-		outcome === 'failed'
-			? stream.streamingEvents.filter((event) => event.kind === 'steering')
-			: stream.streamingEvents;
-	const receipts = new Set(
-		events.flatMap((event) => (event.kind === 'steering' ? [event.inputId] : [])),
-	);
 	const checkpoint = stream.replayCheckpoint;
-	const missingCorrection = checkpoint?.blocks?.some(
-		(block) => block.type === 'steering' && !receipts.has(block.inputId),
+	const receipts = stream.streamingEvents.filter(
+		(event) => event.kind === 'steering',
 	);
-	if (missingCorrection || (!content.trim() && receipts.size === 0)) {
-		if (checkpoint) {
-			conv.messages.push(checkpoint);
+	const content = outcome === 'failed' ? '' : stream.streamingContent;
+	// A replay can break after acknowledging corrections. Keep saved text and tools, too.
+	const useSaved =
+		outcome === 'failed' ||
+		(outcome === 'interrupted' &&
+			checkpoint?.blocks?.some(
+				(block) =>
+					block.type === 'steering' &&
+					!receipts.some((event) => event.inputId === block.inputId),
+			));
+	if (checkpoint && (useSaved || (!content.trim() && !receipts.length))) {
+		const added = receipts.filter(
+			(event) =>
+				!checkpoint.blocks?.some(
+					(block) => block.type === 'steering' && block.inputId === event.inputId,
+				),
+		);
+		if (added.length) {
+			checkpoint.blocks ??= checkpoint.content
+				? [{ type: 'text', content: checkpoint.content }]
+				: [];
+			checkpoint.blocks.push(...streamEventsToBlocks(added));
 		}
+		conv.messages.push(checkpoint);
+		return;
+	}
+	if (!content.trim() && !receipts.length) {
 		return;
 	}
 
-	const blocks = streamEventsToBlocks(events);
+	const blocks = streamEventsToBlocks(
+		outcome === 'failed' ? receipts : stream.streamingEvents,
+	);
 	conv.messages.push({
 		id: stream.streamingMessageId ?? uuidv4(),
 		executionId: stream.executionId,
@@ -668,7 +684,15 @@ function finalizeStreamingError(
 			});
 			conv.updatedAt = Date.now();
 		}
-		delete s.streams[conversationId];
+		// Redis replay can expire while the execution is still accepting inputs.
+		const executionId = s.streams[conversationId]?.executionId;
+		if (code === ErrorCodeDTO.replay_unavailable && executionId) {
+			resetStreamingState(s, conversationId);
+			s.streams[conversationId].executionId = executionId;
+			s.streams[conversationId].streamingStatus = code;
+		} else {
+			delete s.streams[conversationId];
+		}
 	});
 }
 
@@ -1102,22 +1126,29 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 
 			// eslint-disable-next-line sonarjs/cognitive-complexity
 			loadThread: async (threadId, { background = false } = {}): Promise<void> => {
+				const stream = get().streams[threadId];
+				const recoveringId =
+					stream?.streamingStatus === ErrorCodeDTO.replay_unavailable
+						? stream.executionId
+						: undefined;
 				if (
 					background &&
 					(!get().conversations[threadId]?.threadId ||
 						get().conversations[threadId].archived ||
 						get().loadingThreadIds.includes(threadId) ||
-						get().streams[threadId]?.isStreaming ||
+						(stream?.isStreaming && !recoveringId) ||
 						hasPendingInput(threadId, get))
 				) {
 					return;
 				}
-				set((s) => {
-					setThreadLoading(s, threadId, true);
-					if (!background) {
-						s.activeConversationId = threadId;
-					}
-				});
+				if (!background || !recoveringId) {
+					set((s) => {
+						setThreadLoading(s, threadId, true);
+						if (!background) {
+							s.activeConversationId = threadId;
+						}
+					});
+				}
 				try {
 					const detail = await getThreadDetail(threadId);
 					const current = get().conversations[threadId];
@@ -1128,12 +1159,18 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					// Thread list hydration and the route can both load the same live reply.
 					if (
 						(background && (!current?.threadId || current.archived)) ||
-						(replayId && get().streams[threadId]?.executionId === replayId)
+						(recoveringId && get().streams[threadId]?.executionId !== recoveringId) ||
+						(!recoveringId &&
+							replayId &&
+							get().streams[threadId]?.executionId === replayId)
 					) {
 						set((s) => setThreadLoading(s, threadId, false));
 						return;
 					}
 					set((s) => {
+						if (recoveringId && replayId !== recoveringId) {
+							delete s.streams[threadId];
+						}
 						s.conversations[threadId] = {
 							id: threadId,
 							threadId: detail.threadId,
@@ -1174,7 +1211,11 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 					// there's no "originating action" to redo — reopening the
 					// same dead executionId would just re-emit the failure.
 					// Report the failure without offering to repeat the original send.
-					if (replayId && !streamControllers.has(threadId)) {
+					if (
+						replayId &&
+						replayId !== recoveringId &&
+						!streamControllers.has(threadId)
+					) {
 						set((s) => {
 							resetStreamingState(s, threadId);
 						});

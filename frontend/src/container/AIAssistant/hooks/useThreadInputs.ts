@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from 'react-query';
+import { ErrorCodeDTO } from '@signozhq/noz-client';
 import type { MessageContext } from 'api/ai-assistant/chat';
 import {
 	getThreadInputs,
@@ -69,6 +70,11 @@ export function useThreadInputs(
 	const executionId = useAIAssistantStore(
 		(s) => s.streams[conversationId]?.executionId,
 	);
+	const recovering = useAIAssistantStore(
+		(s) =>
+			s.streams[conversationId]?.streamingStatus ===
+			ErrorCodeDTO.replay_unavailable,
+	);
 	const paused = useAIAssistantStore((s) =>
 		Boolean(
 			s.streams[conversationId]?.pendingApproval ||
@@ -113,10 +119,15 @@ export function useThreadInputs(
 				);
 				const needsRefresh = query.state.error
 					? shouldRetry(query.state.error)
-					: !paused && settling;
+					: !paused && (recovering || settling);
 				return needsRefresh ? 3000 : false;
 			},
 			onSuccess: ({ activeExecutionId }) => {
+				// A paused execution keeps the same id. Fetch the saved reply and any pending decision.
+				if (threadId && recovering) {
+					void loadThread(threadId, { background: true });
+					return;
+				}
 				// The final SSE event may have been missed. Never rejoin the run we just stopped.
 				if (
 					threadId &&

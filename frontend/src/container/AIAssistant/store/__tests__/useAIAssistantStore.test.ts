@@ -531,6 +531,7 @@ describe('useAIAssistantStore — loading threads', () => {
 		jest.clearAllMocks();
 		useAIAssistantStore.setState((s) => {
 			s.conversations = {};
+			s.streams = {};
 			s.loadingThreadIds = [];
 			s.activeConversationId = null;
 		});
@@ -646,43 +647,47 @@ describe('useAIAssistantStore — loading threads', () => {
 		]);
 	});
 
-	it('restores a trimmed reply once when two views load the same thread', async () => {
-		const snapshot = {
-			...detail('chat'),
-			activeExecutionId: 'run',
-			messages: [
+	it.each(['before', 'after'])(
+		'restores one saved reply across two loads when replay stops %s the correction',
+		async (phase) => {
+			const text = { type: 'text', content: 'Checking checkout latency.' };
+			const snapshot = {
+				...detail('chat'),
+				activeExecutionId: 'run',
+				messages: [
+					{
+						messageId: 'current',
+						executionId: 'run',
+						role: MessageRoleDTO.assistant,
+						content: text.content,
+						blocks: [text, correction],
+					},
+				],
+			};
+			chat.getThreadDetail
+				.mockResolvedValueOnce(snapshot)
+				.mockResolvedValueOnce(snapshot);
+			chat.streamEvents.mockReturnValueOnce(
+				eventStream([
+					...(phase === 'after' ? [acceptedCorrection('run')] : []),
+					errorEvent('run', ErrorCodeDTO.replay_unavailable, RetryActionDTO.none),
+				]),
+			);
+
+			const { loadThread } = useAIAssistantStore.getState();
+			await Promise.all([loadThread('chat'), loadThread('chat')]);
+
+			expect(
+				useAIAssistantStore.getState().conversations.chat.messages,
+			).toMatchObject([
+				{ id: 'current', content: text.content, blocks: [text, correction] },
 				{
-					messageId: 'current',
-					executionId: 'run',
-					role: MessageRoleDTO.assistant,
-					content: null,
-					blocks: [correction],
+					isError: true,
+					content: 'The live reply is unavailable. Checking for saved updates…',
 				},
-			],
-		};
-		chat.getThreadDetail
-			.mockResolvedValueOnce(snapshot)
-			.mockResolvedValueOnce(snapshot);
-		chat.streamEvents.mockReturnValueOnce(
-			eventStream([
-				errorEvent('run', ErrorCodeDTO.replay_unavailable, RetryActionDTO.none),
-			]),
-		);
-
-		const { loadThread } = useAIAssistantStore.getState();
-		await Promise.all([loadThread('chat'), loadThread('chat')]);
-
-		expect(
-			useAIAssistantStore.getState().conversations.chat.messages,
-		).toMatchObject([
-			{ id: 'current', blocks: [correction] },
-			{
-				isError: true,
-				content:
-					'The live reply is unavailable. Reopen this conversation to see the latest saved reply.',
-			},
-		]);
-	});
+			]);
+		},
+	);
 
 	it.each([
 		['archiveConversation', { archived: true }],
