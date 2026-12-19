@@ -167,7 +167,6 @@ export async function installFakeAssistant(page: Page): Promise<FakeAssistant> {
 			const inputs: ThreadInputsResponse = {
 				items: [],
 				activeExecutionId: null,
-				steeringEnabled: true,
 			};
 			return json(route, inputs);
 		}
