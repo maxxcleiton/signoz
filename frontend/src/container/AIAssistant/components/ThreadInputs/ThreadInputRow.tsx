@@ -27,15 +27,17 @@ export default function ThreadInputRow({
 }: ThreadInputRowProps): JSX.Element {
 	// Keep the revision the user began editing so a refresh cannot mask a conflict.
 	const [draft, setDraft] = useState<{
-		input: ThreadInput;
+		input: ThreadInput | null;
 		text: string;
 	} | null>(null);
 	const save = async (): Promise<void> => {
 		if (!draft || isSaving || !draft.text.trim()) {
 			return;
 		}
-		if (await edit(draft.input, draft.text.trim())) {
+		if (await edit(draft.input ?? input, draft.text.trim())) {
 			setDraft(null);
+		} else {
+			setDraft((current) => current && { ...current, input: null });
 		}
 	};
 
@@ -44,6 +46,9 @@ export default function ThreadInputRow({
 	const unsent =
 		status === 'held' || status === 'failed' || status === 'ignored';
 	const editable = status === 'queued' || unsent;
+	if (!editable && draft) {
+		setDraft(null);
+	}
 	const steering =
 		mode === 'steer' && (status === 'sending' || status === 'queued');
 	const label = steering ? 'Steering…' : statusLabel;
@@ -64,6 +69,18 @@ export default function ThreadInputRow({
 			{editable && draft ? (
 				<>
 					<div className={styles.editor}>
+						{!draft.input && (
+							<Typography
+								as="p"
+								variant="label"
+								size="small"
+								weight="regular"
+								color="secondary"
+								textOverflow="wrap"
+							>
+								Latest saved message — {content}
+							</Typography>
+						)}
 						<Input.TextArea
 							testId={`ai-input-editor-${inputId}`}
 							aria-label="Edit follow-up"

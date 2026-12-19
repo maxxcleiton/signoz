@@ -181,7 +181,7 @@ function disconnectAndCommit(
 	if (get().streams[conversationId]) {
 		set((s) => {
 			commitBufferedReply(s, conversationId, 'interrupted');
-			if (waitForCancel && s.streams[conversationId].executionId) {
+			if (waitForCancel) {
 				resetStreamingState(s, conversationId, 'stopping');
 			} else {
 				delete s.streams[conversationId];
@@ -1601,32 +1601,42 @@ export const useAIAssistantStore = create<AIAssistantStore>()(
 				if (stream?.streamingStatus === 'stopping') {
 					return;
 				}
-				// Cancel acknowledges the request before the execution is idle. A plain send can still 409.
-				disconnectAndCommit(conversationId, set, get, Boolean(threadId));
+				const executionId =
+					stream?.executionId ??
+					stream?.pendingClarification?.executionId ??
+					stream?.pendingApproval?.executionId;
+				disconnectAndCommit(
+					conversationId,
+					set,
+					get,
+					Boolean(threadId && executionId),
+				);
 				if (!threadId) {
 					return;
 				}
-				void cancelExecution(threadId)
-					.catch((err) => {
-						console.error('[AIAssistant] cancelExecution failed:', err);
-						set((s) => {
-							const current = s.streams[conversationId];
-							if (
-								current?.streamingStatus === 'stopping' &&
-								current.executionId === stream?.executionId
-							) {
-								current.streamingStatus = ErrorCodeDTO.replay_unavailable;
-							}
-						});
-					})
-					.finally(() => {
-						if (
-							stream?.executionId &&
-							get().streams[conversationId]?.executionId === stream.executionId
-						) {
-							void get().loadThread(threadId, { background: true });
+				const stopping = get().streams[conversationId];
+				const reconcile = (canceled: boolean): void => {
+					if (!executionId || get().streams[conversationId] !== stopping) {
+						return;
+					}
+					// A paused stream has no reader. Restore its ID only after cancel settles
+					// so a pending-input refresh cannot reopen the old decision mid-request.
+					set((s) => {
+						const current = s.streams[conversationId];
+						current.executionId = executionId;
+						if (!canceled) {
+							current.streamingStatus = ErrorCodeDTO.replay_unavailable;
 						}
 					});
+					void get().loadThread(threadId, { background: true });
+				};
+				void cancelExecution(threadId).then(
+					() => reconcile(true),
+					(err: unknown) => {
+						console.error('[AIAssistant] cancelExecution failed:', err);
+						reconcile(false);
+					},
+				);
 			},
 
 			regenerateAssistantMessage: async (

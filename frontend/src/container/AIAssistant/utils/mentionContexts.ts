@@ -22,7 +22,7 @@ function toMention(reference: unknown): MessageContext | undefined {
 		source: 'mention',
 		type: kind,
 		resourceId,
-		...(typeof name === 'string' && { resourceName: name }),
+		...(typeof name === 'string' && name.trim() && { resourceName: name }),
 	};
 }
 

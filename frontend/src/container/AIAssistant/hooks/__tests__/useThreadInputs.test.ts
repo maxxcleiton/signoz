@@ -360,6 +360,56 @@ it('keeps the queue visible while a stopped run settles and removes the held rev
 	await waitFor(() => expect(result.current.items).toStrictEqual([]));
 });
 
+it('keeps a restored clarification blocking sends until cancellation succeeds', async () => {
+	openChat(false);
+	const cancel = holdResponse();
+	const received = holdResponse();
+	const question = {
+		executionId: 'run',
+		clarificationId: 'question',
+		message: 'Which region?',
+	};
+	let canceled = false;
+	server.use(
+		rest.get(thread, (_, res, ctx) =>
+			res(
+				ctx.json({
+					threadId: 'chat',
+					messages: [],
+					pendingClarification: canceled ? null : question,
+				}),
+			),
+		),
+		rest.get(inputs, (_, res, ctx) =>
+			res(
+				ctx.json({
+					items: canceled ? [{ ...queued, status: 'held' }] : [queued],
+					activeExecutionId: canceled ? null : 'run',
+				}),
+			),
+		),
+		rest.post(`${base}${AI_API_PATH}/cancel`, async (_, res, ctx) => {
+			received.release();
+			await cancel.held;
+			canceled = true;
+			return res(ctx.json({ executionId: 'run', state: 'canceled' }));
+		}),
+	);
+	await useAIAssistantStore.getState().loadThread('chat');
+	const { result } = renderInputs();
+	const follow = renderHook(useSendFollowUp);
+	await waitFor(() => expect(result.current.items).toStrictEqual([queued]));
+	act(() => useAIAssistantStore.getState().cancelStream('chat'));
+	try {
+		await received.held;
+		expect(follow.result.current.disabledReason).not.toBeNull();
+	} finally {
+		cancel.release();
+	}
+	await waitFor(() => expect(result.current.items[0]?.status).toBe('held'));
+	expect(follow.result.current.disabledReason).toBeNull();
+});
+
 it('refreshes an edit conflict without overwriting a newer revision', async () => {
 	openChat();
 	let item = queued;

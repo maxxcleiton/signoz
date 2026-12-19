@@ -377,7 +377,8 @@ describe('Follow-ups', () => {
 
 	it('keeps failed edits separate from the composer draft', async () => {
 		edit.mockResolvedValue(false);
-		const user = renderComposer({ items: [queued], error: 'Try again' });
+		const items = [queued];
+		const user = renderComposer({ items, error: 'Try again' });
 		const draft = screen.getByTestId('ai-chat-input-textarea');
 		await user.type(draft, 'Unsaved');
 		await user.click(screen.getByTestId('ai-input-edit-next'));
@@ -386,9 +387,17 @@ describe('Follow-ups', () => {
 		await user.type(field, 'Today{Enter}');
 		expect(screen.getByTestId('ai-input-error')).toHaveTextContent('Try again');
 		expect(field).toHaveValue('Today');
+		const latest = { ...queued, revision: 2, content: 'Edited elsewhere' };
+		items[0] = latest;
+		act(() => useAIAssistantStore.setState({ streams: {} }));
+		expect(screen.getByTestId('ai-thread-inputs')).toHaveTextContent(
+			latest.content,
+		);
+		await user.keyboard('{Enter}');
+		expect(edit).toHaveBeenLastCalledWith(latest, 'Today');
 		await user.keyboard('{Escape}');
 		await user.click(screen.getByTestId('ai-input-remove-next'));
-		expect(remove).toHaveBeenCalledWith(queued);
+		expect(remove).toHaveBeenCalledWith(latest);
 		expect(draft).toHaveValue('Unsaved');
 	});
 
@@ -411,15 +420,15 @@ describe('Follow-ups', () => {
 					resourceId: 'checkouts',
 					resourceName: 'Checkout rates',
 				},
+				{ kind: 'service', resourceId: 'payments', resourceName: '  ' },
 			],
 		};
 		const user = renderComposer({ items: [received, missed] }, 'modal');
 		const inputs = screen.getByTestId('ai-thread-inputs');
 		expect(inputs).toHaveTextContent(/Ignored.*Only look at errors/);
-		expect(within(inputs).getByTestId('ai-context-pill')).toHaveAttribute(
-			'title',
-			'Dashboard: Checkout rates',
-		);
+		const [dashboard, service] = within(inputs).getAllByTestId('ai-context-pill');
+		expect(dashboard).toHaveAttribute('title', 'Dashboard: Checkout rates');
+		expect(service).toHaveAttribute('title', 'Service: payments');
 		expect(inputs).not.toHaveTextContent(received.content);
 		expect(screen.queryByTestId('ai-input-remove-received')).toBeNull();
 		await user.click(screen.getByTestId('ai-input-send-late'));
