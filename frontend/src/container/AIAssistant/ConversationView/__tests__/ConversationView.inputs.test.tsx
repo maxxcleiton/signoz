@@ -389,7 +389,7 @@ describe('Follow-ups', () => {
 		expect(field).toHaveValue('Today');
 		const latest = { ...queued, revision: 2, content: 'Edited elsewhere' };
 		items[0] = latest;
-		act(() => useAIAssistantStore.setState({ streams: {} }));
+		await act(() => useAIAssistantStore.setState({ streams: {} }));
 		expect(screen.getByTestId('ai-thread-inputs')).toHaveTextContent(
 			latest.content,
 		);
