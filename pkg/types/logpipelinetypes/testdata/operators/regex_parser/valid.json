@@ -1,0 +1,7 @@
+{
+  "spec": {
+    "regex": "^(?P<level>\\w+) (?P<msg>.*)$",
+    "parseFrom": "attributes.raw"
+  },
+  "errors": []
+}

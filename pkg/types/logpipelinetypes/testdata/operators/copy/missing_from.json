@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "to": "attributes.b"
+  },
+  "errors": [
+    {
+      "path": "from",
+      "message": "is required"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "spec": {
+    "parseFrom": "attributes.ts",
+    "layoutType": "epoch",
+    "layout": "ms"
+  },
+  "errors": []
+}

@@ -1,0 +1,12 @@
+{
+  "spec": {
+    "from": "attributes.a + 1",
+    "to": "attributes.b"
+  },
+  "errors": [
+    {
+      "path": "from",
+      "message": "must be a field"
+    }
+  ]
+}

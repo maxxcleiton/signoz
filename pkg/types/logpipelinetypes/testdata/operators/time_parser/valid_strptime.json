@@ -1,0 +1,8 @@
+{
+  "spec": {
+    "parseFrom": "attributes.time",
+    "layoutType": "strptime",
+    "layout": "%Y-%m-%dT%H:%M:%S%z"
+  },
+  "errors": []
+}

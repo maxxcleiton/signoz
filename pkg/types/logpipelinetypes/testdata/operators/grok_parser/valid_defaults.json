@@ -1,0 +1,6 @@
+{
+  "spec": {
+    "pattern": "%{IP:client} %{WORD:method}"
+  },
+  "errors": []
+}

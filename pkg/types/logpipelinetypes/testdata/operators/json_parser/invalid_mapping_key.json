@@ -1,0 +1,15 @@
+{
+  "spec": {
+    "mapping": {
+      "colour": [
+        "c"
+      ]
+    }
+  },
+  "errors": [
+    {
+      "path": "mapping",
+      "message": "\"colour\" is not a mapping key"
+    }
+  ]
+}

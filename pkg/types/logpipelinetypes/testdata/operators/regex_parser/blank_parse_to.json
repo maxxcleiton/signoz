@@ -1,0 +1,12 @@
+{
+  "spec": {
+    "regex": "(?P<a>.*)",
+    "parseTo": ""
+  },
+  "errors": [
+    {
+      "path": "parseTo",
+      "message": "is required"
+    }
+  ]
+}

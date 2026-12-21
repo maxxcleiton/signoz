@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "enableFlattening": "yes"
+  },
+  "errors": [
+    {
+      "path": "enableFlattening",
+      "message": "must be a boolean"
+    }
+  ]
+}

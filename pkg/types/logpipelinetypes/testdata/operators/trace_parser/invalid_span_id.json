@@ -1,0 +1,13 @@
+{
+  "spec": {
+    "spanId": {
+      "parseFrom": "span"
+    }
+  },
+  "errors": [
+    {
+      "path": "spanId.parseFrom",
+      "message": "must start with body, attributes or resource"
+    }
+  ]
+}

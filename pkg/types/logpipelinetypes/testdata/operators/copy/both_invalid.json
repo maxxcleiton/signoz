@@ -1,0 +1,16 @@
+{
+  "spec": {
+    "from": "a",
+    "to": "b"
+  },
+  "errors": [
+    {
+      "path": "from",
+      "message": "must start with body, attributes or resource"
+    },
+    {
+      "path": "to",
+      "message": "must start with body, attributes or resource"
+    }
+  ]
+}

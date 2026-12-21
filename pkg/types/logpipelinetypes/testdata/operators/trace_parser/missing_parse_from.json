@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "traceId": {}
+  },
+  "errors": [
+    {
+      "path": "traceId.parseFrom",
+      "message": "is required"
+    }
+  ]
+}

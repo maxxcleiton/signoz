@@ -26,6 +26,11 @@ func TestLogPipelineSpecUnmarshalJSON(t *testing.T) {
 			want: []Operator{{Type: OperatorTypeRemove, Name: "drop", Enabled: new(true), Spec: RemoveSpec{Field: "attributes.password"}}},
 		},
 		{
+			name: "TypedSpecWithDefaults",
+			json: `{"operators": [{"type": "regex_parser", "name": "level", "enabled": true, "spec": {"regex": "^(?P<level>\\w+)"}}]}`,
+			want: []Operator{{Type: OperatorTypeRegexParser, Name: "level", Enabled: new(true), Spec: RegexParserSpec{Regex: `^(?P<level>\w+)`, ParseFrom: "body", ParseTo: "attributes"}}},
+		},
+		{
 			name: "NoOperators",
 			json: `{"description": "empty", "operators": []}`,
 			want: []Operator{},

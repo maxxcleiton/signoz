@@ -1,0 +1,12 @@
+{
+  "spec": {
+    "field": "attributes.env",
+    "expr": "attributes.("
+  },
+  "errors": [
+    {
+      "path": "expr",
+      "message": "is not a valid expression"
+    }
+  ]
+}

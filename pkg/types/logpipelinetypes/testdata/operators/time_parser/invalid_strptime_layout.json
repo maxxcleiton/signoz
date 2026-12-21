@@ -1,0 +1,13 @@
+{
+  "spec": {
+    "parseFrom": "attributes.ts",
+    "layoutType": "strptime",
+    "layout": "%Q"
+  },
+  "errors": [
+    {
+      "path": "layout",
+      "message": "unsupported ctimefmt directive: %Q"
+    }
+  ]
+}

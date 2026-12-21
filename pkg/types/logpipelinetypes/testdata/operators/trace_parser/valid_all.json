@@ -1,0 +1,14 @@
+{
+  "spec": {
+    "traceId": {
+      "parseFrom": "attributes.trace_id"
+    },
+    "spanId": {
+      "parseFrom": "attributes.span_id"
+    },
+    "traceFlags": {
+      "parseFrom": "attributes.flags"
+    }
+  },
+  "errors": []
+}

@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "regex": "^(\\w+)$"
+  },
+  "errors": [
+    {
+      "path": "regex",
+      "message": "must have at least one named capture group"
+    }
+  ]
+}

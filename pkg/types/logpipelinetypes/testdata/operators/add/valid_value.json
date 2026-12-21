@@ -1,0 +1,7 @@
+{
+  "spec": {
+    "field": "attributes.env",
+    "value": "prod"
+  },
+  "errors": []
+}

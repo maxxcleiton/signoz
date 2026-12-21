@@ -1,0 +1,12 @@
+{
+  "spec": {
+    "layoutType": "epoch",
+    "layout": "s"
+  },
+  "errors": [
+    {
+      "path": "parseFrom",
+      "message": "is required"
+    }
+  ]
+}

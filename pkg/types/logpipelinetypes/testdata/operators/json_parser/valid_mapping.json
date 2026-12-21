@@ -1,0 +1,20 @@
+{
+  "spec": {
+    "enableFlattening": true,
+    "enablePaths": true,
+    "pathPrefix": "app",
+    "mapping": {
+      "host": [
+        "hostname"
+      ],
+      "severity": [
+        "level",
+        "lvl"
+      ],
+      "trace_id": [
+        "traceId"
+      ]
+    }
+  },
+  "errors": []
+}

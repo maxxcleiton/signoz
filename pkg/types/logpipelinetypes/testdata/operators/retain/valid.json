@@ -1,0 +1,9 @@
+{
+  "spec": {
+    "fields": [
+      "attributes.a",
+      "resource[\"service.name\"]"
+    ]
+  },
+  "errors": []
+}

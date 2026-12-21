@@ -1,0 +1,16 @@
+{
+  "spec": {
+    "parseFrom": "attributes.level",
+    "mapping": {
+      "critical": [
+        "crit"
+      ]
+    }
+  },
+  "errors": [
+    {
+      "path": "mapping",
+      "message": "\"critical\" is not a severity level"
+    }
+  ]
+}

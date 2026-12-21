@@ -1,0 +1,7 @@
+{
+  "spec": {
+    "from": "body.user.id",
+    "to": "attributes.user_id"
+  },
+  "errors": []
+}

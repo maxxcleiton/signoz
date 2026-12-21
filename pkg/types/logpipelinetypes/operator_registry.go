@@ -12,13 +12,24 @@ import (
 )
 
 var (
+	CategoryParse     = Category{valuer.NewString("parse")}
 	CategoryTransform = Category{valuer.NewString("transform")}
 )
 
 // operatorDefinitions is the registry: listing a definition here is the only step to
 // add an operator. Order is the order clients show them in.
 var operatorDefinitions = []Definition{
+	grokParserDefinition,
+	regexParserDefinition,
+	jsonParserDefinition,
+	traceParserDefinition,
+	timeParserDefinition,
+	severityParserDefinition,
+	addDefinition,
 	removeDefinition,
+	moveDefinition,
+	copyDefinition,
+	retainDefinition,
 }
 
 type Category struct {

@@ -1,0 +1,7 @@
+{
+  "spec": {
+    "field": "attributes.bits",
+    "expr": "attributes.bytes * 8"
+  },
+  "errors": []
+}

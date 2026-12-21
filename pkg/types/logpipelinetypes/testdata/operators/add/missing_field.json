@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "value": "prod"
+  },
+  "errors": [
+    {
+      "path": "field",
+      "message": "is required"
+    }
+  ]
+}

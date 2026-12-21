@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "parseTo": "json"
+  },
+  "errors": [
+    {
+      "path": "parseTo",
+      "message": "must start with body, attributes or resource"
+    }
+  ]
+}

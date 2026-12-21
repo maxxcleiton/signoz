@@ -1,0 +1,8 @@
+{
+  "spec": {
+    "pattern": "%{GREEDYDATA:msg}",
+    "parseFrom": "attributes.raw",
+    "parseTo": "attributes.parsed"
+  },
+  "errors": []
+}

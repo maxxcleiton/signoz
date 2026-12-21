@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "field": "attributes.env"
+  },
+  "errors": [
+    {
+      "path": "",
+      "message": "needs exactly one of value or expr"
+    }
+  ]
+}

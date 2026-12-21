@@ -1,0 +1,9 @@
+{
+  "spec": {},
+  "errors": [
+    {
+      "path": "",
+      "message": "needs at least one of traceId, spanId or traceFlags"
+    }
+  ]
+}

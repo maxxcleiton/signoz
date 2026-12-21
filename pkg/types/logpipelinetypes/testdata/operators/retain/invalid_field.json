@@ -1,0 +1,14 @@
+{
+  "spec": {
+    "fields": [
+      "attributes.a",
+      "b"
+    ]
+  },
+  "errors": [
+    {
+      "path": "fields[1]",
+      "message": "must start with body, attributes or resource"
+    }
+  ]
+}

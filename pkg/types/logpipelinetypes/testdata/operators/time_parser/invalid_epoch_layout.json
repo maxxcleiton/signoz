@@ -1,0 +1,13 @@
+{
+  "spec": {
+    "parseFrom": "attributes.ts",
+    "layoutType": "epoch",
+    "layout": "minutes"
+  },
+  "errors": [
+    {
+      "path": "layout",
+      "message": "must be one of s, ms, us, ns, s.ms, s.us, s.ns"
+    }
+  ]
+}

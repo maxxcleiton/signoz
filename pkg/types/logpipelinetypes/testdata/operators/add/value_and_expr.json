@@ -1,0 +1,13 @@
+{
+  "spec": {
+    "field": "attributes.env",
+    "value": "prod",
+    "expr": "'prod'"
+  },
+  "errors": [
+    {
+      "path": "",
+      "message": "needs exactly one of value or expr"
+    }
+  ]
+}

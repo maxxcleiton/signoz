@@ -1,0 +1,9 @@
+{
+  "spec": {},
+  "errors": [
+    {
+      "path": "parseFrom",
+      "message": "is required"
+    }
+  ]
+}

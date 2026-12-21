@@ -1,0 +1,12 @@
+{
+  "spec": {
+    "pattern": "%{IP:ip}",
+    "parse_from": "body"
+  },
+  "errors": [
+    {
+      "path": "parse_from",
+      "message": "is not a field of grok_parser"
+    }
+  ]
+}

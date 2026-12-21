@@ -1,0 +1,11 @@
+{
+  "spec": {
+    "pattern": "%{NOPE:x}"
+  },
+  "errors": [
+    {
+      "path": "pattern",
+      "message": "NOPE"
+    }
+  ]
+}

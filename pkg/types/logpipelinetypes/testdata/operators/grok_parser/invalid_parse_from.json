@@ -1,0 +1,12 @@
+{
+  "spec": {
+    "pattern": "%{IP:ip}",
+    "parseFrom": "log.body"
+  },
+  "errors": [
+    {
+      "path": "parseFrom",
+      "message": "must start with body, attributes or resource"
+    }
+  ]
+}

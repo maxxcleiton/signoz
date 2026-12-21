@@ -1,0 +1,13 @@
+{
+  "spec": {
+    "parseFrom": "attributes.ts",
+    "layoutType": "gotime",
+    "layout": "2006"
+  },
+  "errors": [
+    {
+      "path": "layoutType",
+      "message": "must be epoch or strptime"
+    }
+  ]
+}

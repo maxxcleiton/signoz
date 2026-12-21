@@ -1,0 +1,9 @@
+{
+  "spec": {},
+  "errors": [
+    {
+      "path": "pattern",
+      "message": "is required"
+    }
+  ]
+}

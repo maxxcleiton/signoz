@@ -1,0 +1,16 @@
+{
+  "spec": {
+    "parseFrom": "attributes.level",
+    "mapping": {
+      "error": [
+        "err",
+        "E"
+      ],
+      "warn": [
+        "w"
+      ]
+    },
+    "overwriteText": true
+  },
+  "errors": []
+}
