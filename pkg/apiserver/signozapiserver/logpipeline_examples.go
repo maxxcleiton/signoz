@@ -5,12 +5,12 @@ import "github.com/SigNoz/signoz/pkg/http/handler"
 func postableLogPipelineExamples() []handler.OpenAPIExample {
 	return []handler.OpenAPIExample{
 		{
-			Name:        "parse_json_body",
-			Summary:     "Parse a JSON body",
-			Description: "Parses the body of the logs of one service into attributes. The server derives the name from displayName.",
+			Name:        "drop_password",
+			Summary:     "Drop an attribute",
+			Description: "Removes the password attribute from the logs of one service.",
 			Value: map[string]any{
-				"name":        "checkout-json-logs",
-				"displayName": "Checkout JSON logs",
+				"name":        "checkout-drop-password",
+				"displayName": "Checkout drop password",
 				"filter":      `resource["service.name"] == "checkout"`,
 				"spec":        logPipelineExampleSpec(),
 			},
@@ -25,7 +25,7 @@ func updatableLogPipelineExamples() []handler.OpenAPIExample {
 			Summary:     "Change the filter",
 			Description: "Every field is replaced, so the spec is sent again unchanged. updatedAt comes from the pipeline that was read.",
 			Value: map[string]any{
-				"displayName": "Checkout JSON logs",
+				"displayName": "Checkout drop password",
 				"filter":      `resource["service.name"] == "checkout-v2"`,
 				"spec":        logPipelineExampleSpec(),
 				"updatedAt":   "2026-01-02T15:04:05.123456Z",
@@ -36,13 +36,13 @@ func updatableLogPipelineExamples() []handler.OpenAPIExample {
 
 func logPipelineExampleSpec() map[string]any {
 	return map[string]any{
-		"description": "Moves the fields of the JSON body to attributes.",
+		"description": "Keeps passwords out of stored logs.",
 		"operators": []any{
 			map[string]any{
-				"type":    "json_parser",
-				"name":    "parse-body",
+				"type":    "remove",
+				"name":    "drop-password",
 				"enabled": true,
-				"spec":    map[string]any{"parse_from": "body", "parse_to": "attributes"},
+				"spec":    map[string]any{"field": "attributes.password"},
 			},
 		},
 	}
