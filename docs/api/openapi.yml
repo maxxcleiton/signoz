@@ -7988,6 +7988,36 @@ components:
       required:
       - rules
       type: object
+    LogpipelinetypesAddSpec:
+      properties:
+        expr:
+          description: An expression whose result is set, like attributes.bytes *
+            8. Exactly one of value and expr is set.
+          type: string
+        field:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to set.
+        value:
+          description: The value to set. Exactly one of value and expr is set.
+          type: string
+      required:
+      - field
+      type: object
+    LogpipelinetypesCopySpec:
+      properties:
+        from:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to copy.
+        to:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to copy it to.
+      required:
+      - from
+      - to
+      type: object
     LogpipelinetypesFieldPath:
       format: log-field
       type: string
@@ -8037,6 +8067,58 @@ components:
       - spec
       - warnings
       type: object
+    LogpipelinetypesGrokParserSpec:
+      properties:
+        parseFrom:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to parse. Defaults to body.
+        parseTo:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field the captures are written under. Defaults to attributes.
+        pattern:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesGrokPattern'
+          description: The grok pattern. Each named capture becomes a field.
+      required:
+      - pattern
+      type: object
+    LogpipelinetypesGrokPattern:
+      format: grok
+      type: string
+    LogpipelinetypesJSONMapping:
+      additionalProperties:
+        items:
+          type: string
+        type: array
+      type: object
+    LogpipelinetypesJSONParserSpec:
+      properties:
+        enableFlattening:
+          description: Flattens nested objects into dotted keys.
+          type: boolean
+        enablePaths:
+          description: With flattening, names each key by its full path.
+          type: boolean
+        mapping:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesJSONMapping'
+          description: Well-known fields (host, service, environment, severity, trace_id,
+            span_id, trace_flags, message) and the JSON keys they are read from, in
+            priority order.
+        parseFrom:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to parse. Defaults to body.
+        parseTo:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field the parsed keys are written under. Defaults to attributes.
+        pathPrefix:
+          description: With flattening and paths, a prefix for every key.
+          type: string
+      type: object
     LogpipelinetypesListableLogPipelines:
       properties:
         pipelines:
@@ -8079,13 +8161,191 @@ components:
       required:
       - operators
       type: object
+    LogpipelinetypesMoveSpec:
+      properties:
+        from:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to move.
+        to:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to move it to.
+      required:
+      - from
+      - to
+      type: object
     LogpipelinetypesOperator:
       discriminator:
         mapping:
+          add: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesAddSpec'
+          copy: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesCopySpec'
+          grok_parser: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesGrokParserSpec'
+          json_parser: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesJSONParserSpec'
+          move: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesMoveSpec'
+          regex_parser: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRegexParserSpec'
           remove: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpec'
+          retain: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRetainSpec'
+          severity_parser: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesSeverityParserSpec'
+          time_parser: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTimeParserSpec'
+          trace_parser: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTraceParserSpec'
         propertyName: type
       oneOf:
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesGrokParserSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRegexParserSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesJSONParserSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTraceParserSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTimeParserSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesSeverityParserSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesAddSpec'
       - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesMoveSpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesCopySpec'
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRetainSpec'
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesAddSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesAddSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - add
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesCopySpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesCopySpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - copy
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesGrokParserSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesGrokParserSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - grok_parser
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesJSONParserSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesJSONParserSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - json_parser
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesMoveSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesMoveSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - move
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRegexParserSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesRegexParserSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - regex_parser
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
       type: object
     LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpec:
       properties:
@@ -8104,6 +8364,102 @@ components:
           description: The kind of operator.
           enum:
           - remove
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRetainSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesRetainSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - retain
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesSeverityParserSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesSeverityParserSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - severity_parser
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTimeParserSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesTimeParserSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - time_parser
+          type: string
+      required:
+      - type
+      - name
+      - enabled
+      - spec
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTraceParserSpec:
+      properties:
+        enabled:
+          description: Only an enabled operator runs; a disabled one is saved but
+            skipped.
+          type: boolean
+        name:
+          description: The name of the operator, unique within the pipeline.
+          type: string
+        spec:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesTraceParserSpec'
+          description: The settings of the operator.
+        type:
+          description: The kind of operator.
+          enum:
+          - trace_parser
           type: string
       required:
       - type
@@ -8153,6 +8509,27 @@ components:
       - filter
       - spec
       type: object
+    LogpipelinetypesRegex:
+      format: regex
+      type: string
+    LogpipelinetypesRegexParserSpec:
+      properties:
+        parseFrom:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to parse. Defaults to body.
+        parseTo:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field the captures are written under. Defaults to attributes.
+        regex:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesRegex'
+          description: The regular expression, in Go syntax. Each named capture group
+            becomes a field.
+      required:
+      - regex
+      type: object
     LogpipelinetypesRemoveSpec:
       properties:
         field:
@@ -8162,11 +8539,92 @@ components:
       required:
       - field
       type: object
+    LogpipelinetypesRetainSpec:
+      properties:
+        fields:
+          description: The fields to keep.
+          items:
+            $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          type: array
+      required:
+      - fields
+      type: object
+    LogpipelinetypesSeverityMapping:
+      additionalProperties:
+        items:
+          type: string
+        type: array
+      type: object
+    LogpipelinetypesSeverityParserSpec:
+      properties:
+        mapping:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesSeverityMapping'
+          description: Severity levels (trace, debug, info, warn, error, fatal) and
+            the values that mean them.
+        overwriteText:
+          description: Replaces severity_text with the mapped level.
+          type: boolean
+        parseFrom:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to read the severity from.
+      required:
+      - parseFrom
+      type: object
     LogpipelinetypesState:
       enum:
       - enabled
       - disabled
       type: string
+    LogpipelinetypesTimeLayoutType:
+      enum:
+      - epoch
+      - strptime
+      type: string
+    LogpipelinetypesTimeParserSpec:
+      properties:
+        layout:
+          description: 'For epoch, the unit: s, ms, us, ns, s.ms, s.us or s.ns. For
+            strptime, a format like %Y-%m-%dT%H:%M:%S%z.'
+          type: string
+        layoutType:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesTimeLayoutType'
+          description: How layout is read.
+        parseFrom:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to read the timestamp from.
+      required:
+      - parseFrom
+      - layoutType
+      - layout
+      type: object
+    LogpipelinetypesTraceField:
+      properties:
+        parseFrom:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to read.
+      required:
+      - parseFrom
+      type: object
+    LogpipelinetypesTraceParserSpec:
+      properties:
+        spanId:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesTraceField'
+          description: Where the span id is read from.
+        traceFlags:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesTraceField'
+          description: Where the trace flags are read from.
+        traceId:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesTraceField'
+          description: Where the trace id is read from.
+      type: object
     LogpipelinetypesUpdatableLogPipeline:
       properties:
         displayName:

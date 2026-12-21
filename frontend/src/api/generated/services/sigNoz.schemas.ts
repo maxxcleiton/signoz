@@ -9526,6 +9526,367 @@ export interface LlmpricingruletypesUpdatableLLMPricingRulesDTO {
 
 export type LogpipelinetypesFieldPathDTO = string;
 
+export interface LogpipelinetypesAddSpecDTO {
+	/**
+	 * @type string
+	 * @description An expression whose result is set, like attributes.bytes * 8. Exactly one of value and expr is set.
+	 */
+	expr?: string;
+	/**
+	 * @description The field to set.
+	 */
+	field: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @type string
+	 * @description The value to set. Exactly one of value and expr is set.
+	 */
+	value?: string;
+}
+
+export interface LogpipelinetypesCopySpecDTO {
+	/**
+	 * @description The field to copy.
+	 */
+	from: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @description The field to copy it to.
+	 */
+	to: LogpipelinetypesFieldPathDTO;
+}
+
+export type LogpipelinetypesGrokPatternDTO = string;
+
+export interface LogpipelinetypesGrokParserSpecDTO {
+	/**
+	 * @description The field to parse. Defaults to body.
+	 */
+	parseFrom?: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @description The field the captures are written under. Defaults to attributes.
+	 */
+	parseTo?: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @description The grok pattern. Each named capture becomes a field.
+	 */
+	pattern: LogpipelinetypesGrokPatternDTO;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesGrokParserSpecDTOType {
+	grok_parser = 'grok_parser',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesGrokParserSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesGrokParserSpecDTO;
+	/**
+	 * @enum grok_parser
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesGrokParserSpecDTOType;
+}
+
+export type LogpipelinetypesRegexDTO = string;
+
+export interface LogpipelinetypesRegexParserSpecDTO {
+	/**
+	 * @description The field to parse. Defaults to body.
+	 */
+	parseFrom?: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @description The field the captures are written under. Defaults to attributes.
+	 */
+	parseTo?: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @description The regular expression, in Go syntax. Each named capture group becomes a field.
+	 */
+	regex: LogpipelinetypesRegexDTO;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRegexParserSpecDTOType {
+	regex_parser = 'regex_parser',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRegexParserSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesRegexParserSpecDTO;
+	/**
+	 * @enum regex_parser
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRegexParserSpecDTOType;
+}
+
+export interface LogpipelinetypesJSONMappingDTO {
+	[key: string]: string[];
+}
+
+export interface LogpipelinetypesJSONParserSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Flattens nested objects into dotted keys.
+	 */
+	enableFlattening?: boolean;
+	/**
+	 * @type boolean
+	 * @description With flattening, names each key by its full path.
+	 */
+	enablePaths?: boolean;
+	/**
+	 * @description Well-known fields (host, service, environment, severity, trace_id, span_id, trace_flags, message) and the JSON keys they are read from, in priority order.
+	 */
+	mapping?: LogpipelinetypesJSONMappingDTO;
+	/**
+	 * @description The field to parse. Defaults to body.
+	 */
+	parseFrom?: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @description The field the parsed keys are written under. Defaults to attributes.
+	 */
+	parseTo?: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @type string
+	 * @description With flattening and paths, a prefix for every key.
+	 */
+	pathPrefix?: string;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesJSONParserSpecDTOType {
+	json_parser = 'json_parser',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesJSONParserSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesJSONParserSpecDTO;
+	/**
+	 * @enum json_parser
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesJSONParserSpecDTOType;
+}
+
+export interface LogpipelinetypesTraceFieldDTO {
+	/**
+	 * @description The field to read.
+	 */
+	parseFrom: LogpipelinetypesFieldPathDTO;
+}
+
+export interface LogpipelinetypesTraceParserSpecDTO {
+	/**
+	 * @description Where the span id is read from.
+	 */
+	spanId?: LogpipelinetypesTraceFieldDTO;
+	/**
+	 * @description Where the trace flags are read from.
+	 */
+	traceFlags?: LogpipelinetypesTraceFieldDTO;
+	/**
+	 * @description Where the trace id is read from.
+	 */
+	traceId?: LogpipelinetypesTraceFieldDTO;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTraceParserSpecDTOType {
+	trace_parser = 'trace_parser',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTraceParserSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesTraceParserSpecDTO;
+	/**
+	 * @enum trace_parser
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTraceParserSpecDTOType;
+}
+
+export enum LogpipelinetypesTimeLayoutTypeDTO {
+	epoch = 'epoch',
+	strptime = 'strptime',
+}
+export interface LogpipelinetypesTimeParserSpecDTO {
+	/**
+	 * @type string
+	 * @description For epoch, the unit: s, ms, us, ns, s.ms, s.us or s.ns. For strptime, a format like %Y-%m-%dT%H:%M:%S%z.
+	 */
+	layout: string;
+	/**
+	 * @description How layout is read.
+	 */
+	layoutType: LogpipelinetypesTimeLayoutTypeDTO;
+	/**
+	 * @description The field to read the timestamp from.
+	 */
+	parseFrom: LogpipelinetypesFieldPathDTO;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTimeParserSpecDTOType {
+	time_parser = 'time_parser',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTimeParserSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesTimeParserSpecDTO;
+	/**
+	 * @enum time_parser
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTimeParserSpecDTOType;
+}
+
+export interface LogpipelinetypesSeverityMappingDTO {
+	[key: string]: string[];
+}
+
+export interface LogpipelinetypesSeverityParserSpecDTO {
+	/**
+	 * @description Severity levels (trace, debug, info, warn, error, fatal) and the values that mean them.
+	 */
+	mapping?: LogpipelinetypesSeverityMappingDTO;
+	/**
+	 * @type boolean
+	 * @description Replaces severity_text with the mapped level.
+	 */
+	overwriteText?: boolean;
+	/**
+	 * @description The field to read the severity from.
+	 */
+	parseFrom: LogpipelinetypesFieldPathDTO;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesSeverityParserSpecDTOType {
+	severity_parser = 'severity_parser',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesSeverityParserSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesSeverityParserSpecDTO;
+	/**
+	 * @enum severity_parser
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesSeverityParserSpecDTOType;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesAddSpecDTOType {
+	add = 'add',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesAddSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesAddSpecDTO;
+	/**
+	 * @enum add
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesAddSpecDTOType;
+}
+
 export interface LogpipelinetypesRemoveSpecDTO {
 	/**
 	 * @description The field to remove.
@@ -9562,8 +9923,124 @@ export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLog
 	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpecDTOType;
 }
 
+export interface LogpipelinetypesMoveSpecDTO {
+	/**
+	 * @description The field to move.
+	 */
+	from: LogpipelinetypesFieldPathDTO;
+	/**
+	 * @description The field to move it to.
+	 */
+	to: LogpipelinetypesFieldPathDTO;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesMoveSpecDTOType {
+	move = 'move',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesMoveSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesMoveSpecDTO;
+	/**
+	 * @enum move
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesMoveSpecDTOType;
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesCopySpecDTOType {
+	copy = 'copy',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesCopySpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesCopySpecDTO;
+	/**
+	 * @enum copy
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesCopySpecDTOType;
+}
+
+export interface LogpipelinetypesRetainSpecDTO {
+	/**
+	 * @type array
+	 * @description The fields to keep.
+	 */
+	fields: LogpipelinetypesFieldPathDTO[];
+}
+
+/**
+ * The kind of operator.
+ */
+export enum LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRetainSpecDTOType {
+	retain = 'retain',
+}
+export interface LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRetainSpecDTO {
+	/**
+	 * @type boolean
+	 * @description Only an enabled operator runs; a disabled one is saved but skipped.
+	 */
+	enabled: boolean;
+	/**
+	 * @type string
+	 * @description The name of the operator, unique within the pipeline.
+	 */
+	name: string;
+	/**
+	 * @description The settings of the operator.
+	 */
+	spec: LogpipelinetypesRetainSpecDTO;
+	/**
+	 * @enum retain
+	 * @type string
+	 * @description The kind of operator.
+	 */
+	type: LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRetainSpecDTOType;
+}
+
 export type LogpipelinetypesOperatorDTO =
-	LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpecDTO;
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesGrokParserSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRegexParserSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesJSONParserSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTraceParserSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesTimeParserSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesSeverityParserSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesAddSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesMoveSpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesCopySpecDTO
+	| LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRetainSpecDTO;
 
 export interface LogpipelinetypesLogPipelineSpecDTO {
 	/**
