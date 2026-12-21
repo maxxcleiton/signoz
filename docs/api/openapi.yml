@@ -7988,6 +7988,9 @@ components:
       required:
       - rules
       type: object
+    LogpipelinetypesFieldPath:
+      format: log-field
+      type: string
     LogpipelinetypesGettableLogPipeline:
       properties:
         createdAt:
@@ -8077,6 +8080,14 @@ components:
       - operators
       type: object
     LogpipelinetypesOperator:
+      discriminator:
+        mapping:
+          remove: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpec'
+        propertyName: type
+      oneOf:
+      - $ref: '#/components/schemas/LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpec'
+      type: object
+    LogpipelinetypesOperatorVariantGithubComSigNozSignozPkgTypesLogpipelinetypesRemoveSpec:
       properties:
         enabled:
           description: Only an enabled operator runs; a disabled one is saved but
@@ -8086,11 +8097,13 @@ components:
           description: The name of the operator, unique within the pipeline.
           type: string
         spec:
-          additionalProperties: {}
-          description: The settings of the operator. Its fields depend on type.
-          type: object
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesRemoveSpec'
+          description: The settings of the operator.
         type:
           description: The kind of operator.
+          enum:
+          - remove
           type: string
       required:
       - type
@@ -8139,6 +8152,15 @@ components:
       - displayName
       - filter
       - spec
+      type: object
+    LogpipelinetypesRemoveSpec:
+      properties:
+        field:
+          allOf:
+          - $ref: '#/components/schemas/LogpipelinetypesFieldPath'
+          description: The field to remove.
+      required:
+      - field
       type: object
     LogpipelinetypesState:
       enum:
@@ -23625,23 +23647,21 @@ paths:
         content:
           application/json:
             examples:
-              parse_json_body:
-                description: Parses the body of the logs of one service into attributes.
-                  The server derives the name from displayName.
-                summary: Parse a JSON body
+              drop_password:
+                description: Removes the password attribute from the logs of one service.
+                summary: Drop an attribute
                 value:
-                  displayName: Checkout JSON logs
+                  displayName: Checkout drop password
                   filter: resource["service.name"] == "checkout"
-                  name: checkout-json-logs
+                  name: checkout-drop-password
                   spec:
-                    description: Moves the fields of the JSON body to attributes.
+                    description: Keeps passwords out of stored logs.
                     operators:
                     - enabled: true
-                      name: parse-body
+                      name: drop-password
                       spec:
-                        parse_from: body
-                        parse_to: attributes
-                      type: json_parser
+                        field: attributes.password
+                      type: remove
             schema:
               $ref: '#/components/schemas/LogpipelinetypesPostableLogPipeline'
       responses:
@@ -23918,17 +23938,16 @@ paths:
                   updatedAt comes from the pipeline that was read.
                 summary: Change the filter
                 value:
-                  displayName: Checkout JSON logs
+                  displayName: Checkout drop password
                   filter: resource["service.name"] == "checkout-v2"
                   spec:
-                    description: Moves the fields of the JSON body to attributes.
+                    description: Keeps passwords out of stored logs.
                     operators:
                     - enabled: true
-                      name: parse-body
+                      name: drop-password
                       spec:
-                        parse_from: body
-                        parse_to: attributes
-                      type: json_parser
+                        field: attributes.password
+                      type: remove
                   updatedAt: "2026-01-02T15:04:05.123456Z"
             schema:
               $ref: '#/components/schemas/LogpipelinetypesUpdatableLogPipeline'
